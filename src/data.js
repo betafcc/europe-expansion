@@ -62,5 +62,26 @@ export const regions = {
       1973:"Denmark and the UK left EFTA to join the European Communities.",
       1986:"Portugal left EFTA to join the European Communities.",
       1995:"Austria, Finland and Sweden left EFTA to join the EU."}
+  },
+  NATO: {
+    name:"North Atlantic Treaty Organization",pending:"Aspirants",
+    joins:{
+      1949:"BEL CAN DNK FRA ISL ITA LUX NLD NOR PRT GBR USA",
+      1952:"GRC TUR",1955:"DEU",1982:"ESP",1999:"CZE HUN POL",
+      2004:"BGR EST LVA LTU ROU SVK SVN",2009:"ALB HRV",
+      2017:"MNE",2020:"MKD",2023:"FIN",2024:"SWE"
+    },
+    // Accession protocols for the early rounds. Later dates use NATO's
+    // invitations, Membership Action Plans, Intensified Dialogues or applications.
+    waiting:{
+      1951:"GRC TUR",1954:"DEU",1981:"ESP",1997:"CZE HUN POL",
+      1999:"ALB BGR EST LVA LTU MKD ROU SVK SVN",2002:"HRV",
+      2005:"UKR",2006:"GEO",2008:"BIH MNE",2017:"UKR",2022:"FIN SWE"
+    },
+    withdrawals:{2010:"UKR"},
+    notes:{
+      1990:"German reunification extended NATO membership to the former East Germany.",
+      2022:"Finland and Sweden applied to join NATO on 18 May."
+    }
   }
 }

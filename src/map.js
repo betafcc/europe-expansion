@@ -46,13 +46,31 @@ function splitGermany(country) {
   return [normalize(clip.difference(country.coordinates,mask)),normalize(clip.intersection(country.coordinates,mask))]
 }
 const polys = geo=>geo.type==="Polygon"?[geo.coordinates]:geo.coordinates
+// NATO's two North American members share a separate projection so the
+// European map keeps its scale and position when switching views.
+function northAmerica(countries){
+  const shapes={}
+  for(const f of countries){
+    const code=f.properties.ADM0_A3
+    if(code==="USA"||code==="CAN"){
+      const islands=polys(f.geometry).filter(p=>geoArea({type:"Polygon",coordinates:p})>0.00006)
+      shapes[code]={type:"MultiPolygon",coordinates:islands}
+    }
+  }
+  const t=simplify(presimplify(topology(shapes)),.08)
+  const features=Object.entries(t.objects).map(([id,obj])=>({...feature(t,obj),id}))
+  const projection=geoAzimuthalEqualArea().rotate([100,-53])
+    .fitExtent([[2,2],[122,88]],{type:"FeatureCollection",features})
+  const path=geoPath(projection).digits(1)
+  return features.map(f=>`<path class="land" data-code="${f.id}" d="${path(f)}"/>`).join("")
+}
 function geometry(){
   const countries=features("countries","50m_admin_0_countries")
   const units=features("subunits","50m_admin_0_map_subunits")
   const shapes={}, names={}
   for(const {properties:p,geometry:g} of countries){
     const code=p.ADM0_A3
-    if(!["Asia","Africa","Europe"].includes(p.CONTINENT) && !["GRL","CAN"].includes(code))continue
+    if(!["Asia","Africa","Europe"].includes(p.CONTINENT) && code!=="GRL")continue
     if(["RUS","UKR","CYN","ALD"].includes(code))continue
     shapes[code]=g
     names[code]=p.NAME_EN
@@ -90,7 +108,7 @@ function geometry(){
   const lakes=features("lakes","50m_lakes").filter(f=>geoArea(f)*40589641>380)
   const lakePath=draw({type:"FeatureCollection",features:lakes})
   const grid=draw(geoGraticule().step([10,5]).precision(1)())
-  return {paths,ids,lakePath,grid}
+  return {paths,ids,lakePath,grid,inset:northAmerica(countries)}
 }
 
 // Inverse-project Natural Earth's georeferenced relief grid into the same
@@ -113,11 +131,11 @@ async function relief(){
 export async function makeMap(){
   const reliefFile=cache+"projected.webp"
   if(!existsSync(reliefFile))writeFileSync(reliefFile,await relief())
-  const {paths,ids,lakePath,grid}=geometry()
+  const {paths,ids,lakePath,grid,inset}=geometry()
   const defs=Object.entries(paths).map(([code,d])=>`<path id="shape-${code}" d="${d}"/>`).join("")
   const country=code=>`<use class="land" data-code="${code}" href="#shape-${code}"/>`
   return {
-    defs,ids,
+    defs,inset,ids:{...ids,CAN:"Canada",USA:"United States"},
     grid:`<path d="${grid}" class="grid"/>`,
     countries:Object.keys(ids).map(country).join(""),
     lakes:`<path class="lake" d="${lakePath}"/>`,

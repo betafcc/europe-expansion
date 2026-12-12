@@ -6,6 +6,7 @@ const mobile=matchMedia("(max-width:760px),(max-aspect-ratio: 1/1)")
 const reduced=matchMedia("(prefers-reduced-motion: reduce)")
 let region="EU",year=2004,playing=0,snapshot,focused=null,pinned=false
 const lands=[...document.querySelectorAll(".land")]
+const inset=new Map([...$("northAmerica").children].map(el=>[el.dataset.code,el]))
 const btns=[...$("picker").children]
 const area=$("map"), tip=$("tip"), ruler=$("ruler"), scrub=$("scrub")
 const dateList=Array.from({length:through-start+1},(_,i)=>start+i)
@@ -43,7 +44,7 @@ function status(code){
   if(snapshot.left.has(code))return "Former member · Left in "+snapshot.left.get(code)
   if(snapshot.pending.has(code)){
     if(region==="Schengen"&&year===2024&&["BGR","ROU"].includes(code))return "Air and sea borders open · Full entry in 2025"
-    const which=region==="EU"?(year<1997?"In talks":"Candidate"):region==="Euro"?"In ERM II":"Awaiting full entry"
+    const which=region==="EU"?(year<1997?"In talks":"Candidate"):region==="Euro"?"In ERM II":region==="NATO"?"Aspirant":"Awaiting full entry"
     return which+" since "+snapshot.pending.get(code)+(region==="Euro"&&code==="DNK"?" · Euro opt-out":"")
   }
   if(code==="DDR")return "Part of reunified Germany from 1990"
@@ -51,12 +52,12 @@ function status(code){
   if(code==="ISL"&&region==="EU"&&year>=2015)return "Former candidate · 2010–2014"
   if(code==="FIN"&&region==="EFTA"&&year>=1961&&year<1986)return "Associate member since 1961"
   const future=Object.keys(r.joins).find(t=>t>year&&words(r.joins[t]).includes(code))
-  return future?"Joins in "+future:year<joinYear(r)?"First members in "+joinYear(r):"Outside the "+r.name
+  return future?"Joins in "+future:year<joinYear(r)?"First members in "+joinYear(r):region==="NATO"?"Outside NATO":"Outside the "+r.name
 }
 function makeTicks(){
   scrub.min=start; scrub.max=through
   $("ruler").setAttribute("aria-label",start+"–"+through)
-  $("ticks").innerHTML=dateList.map(y=>'<div class="tick'+(y%10===0?' decade':'')+(y===through?' end':'')+'" style="left:'+percent(y)+'">'+(y%10===0||y===through||y===start?'<span>'+y+'</span>':'')+'</div>').join("")
+  $("ticks").innerHTML=dateList.map(y=>'<div class="tick'+(y%10===0?' decade':'')+(y===through?' end':'')+'" style="left:'+percent(y)+'">'+(y%10===0||y===through?'<span>'+y+'</span>':'')+'</div>').join("")
 }
 function paintRuler(){
   scrub.value=year
@@ -83,10 +84,11 @@ function paintStory(){
   const {members,pending,joined}=snapshot
   const r=regions[region],waiting=pendingLabel()
   const founding=joinYear(r)===year
-  $("regionName").textContent=r.name
+  $("regionName").textContent=region==="NATO"&&mobile.matches?"NATO":r.name
+  $("northAmerica").toggleAttribute("hidden",region!=="NATO")
   $("year").textContent=year
   stat("members",members.size,"members")
-  const statusName=pending.size===1&&waiting==="Candidates"?"Candidate":waiting
+  const statusName=pending.size===1&&["Candidates","Aspirants"].includes(waiting)?waiting.slice(0,-1):waiting
   stat("pending",pending.size,statusName&&statusName[0].toLowerCase()+statusName.slice(1))
   $("joined").innerHTML=joined.length?'<i class="swatch yellow"></i>'+joined.length+(founding?" founding members":" joined this year"):""
   $("list").classList.toggle("many",joined.length>2)
@@ -99,7 +101,7 @@ function paintStory(){
   $("jump").classList.toggle("back",!next)
   $("jump").firstElementChild.textContent=!next?"Last enlargement · "+dates.at(-1):(year<joinYear(r)?"Jump to ":"Next enlargement · ")+next
   $("jump").onclick=()=>go(Number(next||dates.at(-1)))
-  $("story").classList.toggle("long",joined.length>12)
+  $("story").classList.toggle("long",joined.length>=12)
   const summary=r.name+", "+year+". "+members.size+" members. "+(waiting?pending.size+" "+waiting+". ":"")+
     (joined.length?"Joined this year, "+joined.map(nameOf).join(", ")+". ":"")+note
   $("announcement").textContent=summary
@@ -186,7 +188,7 @@ function paintPoints(){
   }).join("")
 }
 function paintMap(){
-  const entering=snapshot.joined
+  const entering=snapshot.joined.filter(c=>!inset.has(c))
   for(const el of lands){
     const c=el.dataset.code,kind=stateOf(c)
     if(c==="DDR")el.style.display=year>=1990?"none":""
@@ -257,15 +259,18 @@ function drawText(){
 }
 
 function clearTip(){
+  inset.get(focused)?.classList.remove("focused")
   tip.hidden=true;focused=null;pinned=false;$("outline").innerHTML=""
 }
 function inspect(c,x,y,fix=false){
   if(!c||!names[c]||(!labels[c]&&!flags[c]))return clearTip()
   if(c!==focused){
+    clearTip()
     focused=c
     tip.innerHTML='<div class="tipTitle">'+flag(c)+nameOf(c)+'</div><p>'+status(c)+'</p>'
     const rise=stateOf(c)==="join"?-7:0
-    $("outline").innerHTML='<g transform="translate(0 '+rise+')">'+shape(c)+'</g>'
+    if(inset.has(c))inset.get(c).classList.add("focused")
+    else $("outline").innerHTML='<g transform="translate(0 '+rise+')">'+shape(c)+'</g>'
   }
   pinned=fix
   tip.hidden=false
@@ -276,8 +281,13 @@ function inspect(c,x,y,fix=false){
   tip.style.left=ax+"px"
   tip.style.top=Math.min($("timeline").offsetTop-tip.offsetHeight-8,ay<top?y+18:ay)+"px"
 }
+function showInsetCountry(code,fix=false){
+  const box=$("northAmerica").getBoundingClientRect()
+  inspect(code,box.right,box.bottom-area.getBoundingClientRect().top,fix)
+}
 function locate(code){
   stop()
+  if(inset.has(code))return showInsetCountry(code,true)
   const [x,y]=labels[code]
   const px=cx+panX+sx*zoom*x,py=cy+panY+sy*zoom*y
   const minx=mobile.matches?10:$("story").getBoundingClientRect().right
@@ -286,18 +296,19 @@ function locate(code){
   }
   inspect(code,cx+panX+sx*zoom*x,cy+panY+sy*zoom*y,true)
 }
-$("list").onclick=e=>{
-  const c=e.target.closest("button")?.dataset.code
+$("northAmerica").onclick=$("list").onclick=e=>{
+  const c=e.target.closest("[data-code]")?.dataset.code
   if(c)focused===c&&pinned?clearTip():locate(c)
 }
-$("list").onpointerover=e=>{
-  const c=e.target.closest("button")?.dataset.code
+$("northAmerica").onpointerover=$("list").onpointerover=e=>{
+  const c=e.target.closest("[data-code]")?.dataset.code
   if(!pinned&&c&&e.pointerType==="mouse"){
+    if(inset.has(c))return showInsetCountry(c)
     const [x,y]=labels[c]
     inspect(c,cx+panX+sx*zoom*x,cy+panY+sy*zoom*y)
   }
 }
-$("list").onpointerleave=()=>{if(!pinned)clearTip()}
+$("northAmerica").onpointerleave=$("list").onpointerleave=()=>{if(!pinned)clearTip()}
 let drag
 area.onpointerdown=e=>{
   if(e.button!==0)return
@@ -388,4 +399,5 @@ makeTicks()
 snapshot=readYear(regions[region],year)
 paintStory();fit();render()
 new ResizeObserver(()=>{clearTip();fit()}).observe($("atlas"))
+mobile.addEventListener("change",()=>{paintStory();fit()})
 requestAnimationFrame(()=>area.classList.add("ready"))

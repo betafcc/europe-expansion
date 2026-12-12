@@ -23,12 +23,12 @@ try{
   const choose=region=>click('[data-region="'+region+'"]')
   const scrub=async year=>{
     const r=await page.locator("#ruler").boundingBox()
-    await page.mouse.click(r.x+(year-1958)*r.width/68,r.y+25)
+    await page.mouse.click(r.x+(year-1949)*r.width/77,r.y+25)
     await current(year)
   }
   await current(2004)
-  assert.equal(await page.locator(".tick").count(),69)
-  assert.deepEqual(await page.locator(".tick.decade span").allTextContents(),["1960","1970","1980","1990","2000","2010","2020"])
+  assert.equal(await page.locator(".tick").count(),78)
+  assert.deepEqual(await page.locator(".tick.decade span").allTextContents(),["1950","1960","1970","1980","1990","2000","2010","2020"])
   assert.equal(await page.locator("#raised .top").count(),10)
   assert(await page.evaluate(()=>document.fonts.check("16px Inter")&&[...document.images].every(i=>i.naturalWidth)))
   assert.equal(await page.locator('.land[data-code="FRA"]').evaluate(el=>getComputedStyle(el).fill),"rgb(56, 102, 223)")
@@ -64,12 +64,33 @@ try{
   await scrub(1973)
   await choose("Euro");await current(1973)
   await click("#jump");await current(1999)
-  await key("Home");await current(1958)
-  await key("ArrowLeft");await current(1958)
+  await key("Home");await current(1949)
+  await key("ArrowLeft");await current(1949)
+  await choose("NATO");await current(1949)
+  assert(await page.locator("#northAmerica").isVisible())
+  assert.equal(await page.locator("#northAmerica .join").count(),2)
+  assert.equal(await page.locator("#list button").count(),12)
+  await click("#list [data-code=CAN]")
+  assert.match(await page.textContent("#tip"),/CanadaFounding member · 1949/)
+  await key("Escape")
+  await click("#members")
+  await click('.rosterItem[data-code="USA"]')
+  assert.match(await page.textContent("#tip"),/United StatesFounding member · 1949/)
+  await key("Escape")
+  const northAmerica=await page.locator("#northAmerica").boundingBox()
+  await page.mouse.move(northAmerica.x+northAmerica.width*.62,northAmerica.y+northAmerica.height*.76)
+  assert.equal(await page.evaluate(()=>focused),"USA")
+  await scrub(2022)
+  await hover("SWE")
+  assert.match(await page.textContent("#tip"),/Aspirant since 2022/)
+  await key("ArrowRight")
+  assert.equal(await page.locator("#raised .top").getAttribute("data-code"),"FIN")
+  await key("ArrowRight")
+  assert.equal(await page.locator("#raised .top").getAttribute("data-code"),"SWE")
   await key("End");await current(2026)
   await key("ArrowRight");await current(2026)
-  await click("#play");await current(1958)
-  await page.waitForFunction(()=>document.getElementById("year").textContent==="1959",null,{timeout:3500})
+  await click("#play");await current(1949)
+  await page.waitForFunction(()=>document.getElementById("year").textContent==="1950",null,{timeout:3500})
   await click("#play")
   assert.equal(await page.getAttribute("#play","aria-label"),"Play timeline")
   await click("#zoomIn")
@@ -85,7 +106,8 @@ try{
     Euro:{1999:11,2001:12,2007:13,2008:15,2009:16,2011:17,2014:18,2015:19,2023:20,2026:21},
     Schengen:{1995:7,1997:9,2000:10,2001:15,2007:24,2008:25,2011:26,2023:27,2025:29},
     EEA:{1994:17,1995:18,2004:28,2007:30,2014:31,2020:30},
-    EFTA:{1960:7,1970:8,1973:6,1986:6,1991:7,1995:4}
+    EFTA:{1960:7,1970:8,1973:6,1986:6,1991:7,1995:4},
+    NATO:{1949:12,1952:14,1955:15,1982:16,1999:19,2004:26,2009:28,2017:29,2020:30,2023:31,2024:32}
   }
   const pending={1958:0,1961:2,1962:4,1963:0,1970:4,1972:3,1973:0,1993:4,1994:3,1995:0,1997:11,1999:13,2004:4,2005:5,2007:3,2010:5,2012:6,2013:5,2014:6,2015:5,2022:8,2023:9,2026:9}
   for(const [region,years] of Object.entries(totals)){
@@ -95,7 +117,7 @@ try{
         go(y)
         const codes=sel=>[...document.querySelectorAll(sel)].map(e=>e.dataset.code).sort().join(" ")
         return {count:Number($("members").querySelector("b").textContent),
-          members:codes(".land.member,.land.join"),gold:codes("#raised .top"),
+          members:codes(".land.member,.land.join"),gold:codes("#raised .top,#northAmerica .join"),
           list:codes("#list button"),pending:codes(".land.candidate"),y}
       })
     })
@@ -110,21 +132,39 @@ try{
       assert.equal(s.gold.split(" ").filter(Boolean).length,region==="EFTA"&&s.y===1986?1:Math.max(count-last,0),tag)
       if(region==="EU"&&s.y in pending)assert.equal(s.pending.split(" ").filter(Boolean).length,pending[s.y],tag)
       if(region==="EU"&&s.y===2026)assert.equal(s.pending,"ALB BIH GEO MDA MKD MNE SRB TUR UKR")
+      if(region==="NATO"){
+        if(s.y===1949)assert.equal(s.gold,"BEL CAN DNK FRA GBR ISL ITA LUX NLD NOR PRT USA")
+        if(s.y===2004)assert.equal(s.gold,"BGR EST LTU LVA ROU SVK SVN")
+        if(s.y===2010)assert(!s.pending.includes("UKR"))
+        if(s.y===2022)assert.equal(s.pending,"BIH FIN GEO SWE UKR")
+        if(s.y===2026)assert.equal(s.pending,"BIH GEO UKR")
+      }
       last=count
     }
   }
   await choose("EU");await scrub(2004)
+  assert(await page.locator("#northAmerica").isHidden())
   for(const [width,height] of [[1920,1080],[1440,900],[1280,720],[1280,800],[1024,768],[820,740],[768,1024],[390,844],[320,690]]){
     await page.setViewportSize({width,height})
     await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))))
     const problems=await page.evaluate(()=>{
       const errors=[]
-      for(const [id,y] of [["EU",2004],["EU",2026],["EFTA",1960],["EEA",1994],["Euro",1999],["Schengen",2024]]){
+      for(const [id,y] of [["EU",2004],["EU",2026],["EFTA",1960],["EEA",1994],["Euro",1999],["Schengen",2024],["NATO",1949],["NATO",2004],["NATO",2026]]){
         region=id;go(y);fit()
         const rect=el=>el.getBoundingClientRect()
         const mast=rect($("mast")),dock=rect($("timeline")),story=rect($("mainStats")),event=rect($("event"))
         if(mast.bottom>story.top||event.bottom>dock.top||rect($("info")).right>w+1||rect($("picker")).right>w+1)
           errors.push([id,y,"overlap",mast.bottom,story.top,event.bottom,dock.top])
+        const picker=rect($("picker"))
+        if(rect($("picker").lastElementChild).right>picker.right)errors.push([id,y,"picker overflow"])
+        if(id==="NATO"){
+          const insetBox=rect($("northAmerica"))
+          for(const el of [$("members"),$("pending"),$("year")]){
+            const a=rect(el)
+            if(a.left<insetBox.right&&a.right>insetBox.left&&a.top<insetBox.bottom&&a.bottom>insetBox.top)
+              errors.push([id,y,el.id,"inset overlap",a.right,insetBox.left])
+          }
+        }
         for(const [c,loc] of Object.entries(labels)){
           if(c.startsWith("sea"))continue
           const [x,y]=loc,xx=cx+x*sx,yy=cy+y*sy
@@ -137,7 +177,7 @@ try{
     if(problems.length)issues.push({width,height,problems})
   }
   assert.deepEqual(issues,[])
-  console.log("Offline checks passed for all 345 region/year combinations, interactions and 9 viewport sizes.")
+  console.log("Offline checks passed for all 468 region/year combinations, interactions and 9 viewport sizes.")
 }finally{
   await browser.close()
   rmSync(folder,{recursive:true,force:true})

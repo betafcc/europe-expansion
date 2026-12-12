@@ -12,7 +12,7 @@ const map=await makeMap()
 const flags={}
 for(const feature of JSON.parse(read(".cache/countries.json")).features){
   const {ADM0_A3:code,ISO_A2_EH:iso}=feature.properties
-  if(!map.ids[code] || !["Europe"].includes(feature.properties.CONTINENT)&&!["CYP","TUR","GEO","ARM","AZE","KAZ"].includes(code))continue
+  if(!map.ids[code] || !["Europe"].includes(feature.properties.CONTINENT)&&!["CYP","TUR","GEO","ARM","AZE","KAZ","CAN","USA"].includes(code))continue
   const flag=code==="KOS"?"xk":iso.toLowerCase()
   if(flag.length===2)flags[code]="data:image/svg+xml;base64,"+base64("flag-icons/flags/4x3/"+flag+".svg")
 }
@@ -35,7 +35,7 @@ const html=src("template.html")
   .replace("[about]",src("about.html").replaceAll("<a ","<a target=\"_blank\" rel=\"noopener noreferrer\" "))
   .replace(/\[icon:([a-z-]+)\]/g,(_,name)=>read("node_modules/lucide-static/icons/"+name+".svg")
     .replace(/<!--[\s\S]*?-->/g,"").replace("<svg","<svg aria-hidden=\"true\"").replace(/\s+/g," ").trim())
-  .replace(/\[(defs|countries|relief|lakes|grid)\]/g,(_,key)=>map[key])
+  .replace(/\[(defs|countries|relief|lakes|grid|inset)\]/g,(_,key)=>map[key])
   .replaceAll("[emblem]",emblem)
   .replace("[font]",base64("@fontsource-variable/inter/files/inter-latin-wght-normal.woff2"))
   .replace("[styles]",()=>src("style.css"))

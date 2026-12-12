@@ -49,6 +49,7 @@
       <button aria-pressed="false" data-region="Schengen">Schengen</button>
       <button aria-pressed="false" data-region="EEA">EEA</button>
       <button aria-pressed="false" data-region="EFTA">EFTA</button>
+      <button aria-pressed="false" data-region="NATO">NATO</button>
     </div>
     <button id="info" class="surface" title="About and sources" aria-label="About and sources">[icon:info]</button>
   </header>
@@ -60,6 +61,7 @@
         <button id="members" class="stat"><i class="swatch blue"></i><span></span>[icon:chevron-right]</button>
         <button id="pending" class="stat"><i class="swatch pale"></i><span></span>[icon:chevron-right]</button>
       </div>
+      <svg id="northAmerica" viewBox="0 0 124 90" role="img" aria-label="Canada and the United States, founding NATO members" hidden>[inset]</svg>
     </div>
     <div id="event">
       <h3 id="joined"></h3>
@@ -88,7 +90,7 @@
       <div id="ticks"></div>
       <div id="cursor"><b></b><i></i></div>
       <span id="preview" hidden></span>
-      <input id="scrub" type="range" aria-label="Year" step="1" value="2004" min="1958" max="2026">
+      <input id="scrub" type="range" aria-label="Year" step="1" value="2004" min="1949" max="2026">
     </div>
   </section>
   <span id="announcement" class="sr" role="status" aria-live="polite"></span>

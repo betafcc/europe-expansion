@@ -59,6 +59,11 @@ h1 img{border-radius:50%;width:1.38em;height:1.38em;box-shadow:0 1px 3px #12459d
 #info svg{stroke-width:1.9;width:22px;height:22px}
 #story{position:absolute;left:calc(var(--edge) + 4px);top:clamp(100px,calc(30% - 85px),360px);width:clamp(264px,22vw,340px);pointer-events:none}
 #story button{pointer-events:auto}
+#mainStats{position:relative}
+#northAmerica{position:absolute;right:0;bottom:-6px;width:clamp(99px,8.2vw,126px);padding:3px;border-radius:12px;background:#f2f8fdf5;box-shadow:0 0 0 1px #34557e22;overflow:visible}
+#northAmerica .land{pointer-events:visiblePainted;stroke-width:.7px}
+#northAmerica .land.join{fill:var(--new);transform:translateY(-3px);filter:drop-shadow(0 2px 0 #cd9118)}
+#northAmerica .land.focused{stroke:var(--ink);stroke-width:1.6px}
 #story.long{top:calc((100% - var(--dock)) / 2 + 21px);transform:translateY(-50%)}
 #story.long #list{row-gap:1px}
 #story.long #list button{min-height:26px;font-size:13px}
@@ -114,8 +119,6 @@ h1 img{border-radius:50%;width:1.38em;height:1.38em;box-shadow:0 1px 3px #12459d
 .tick.decade{height:17px;width:2px;background:#627289}
 .tick.decade.past{background:#385389}
 .tick span{position:absolute;top:23px;transform:translateX(-50%);left:50%;font-size:13px;letter-spacing:-.015em;color:#52637d;font-weight:550}
-.tick:first-child span{transform:translateX(-84%);font-size:12px;line-height:16px}
-@media(max-width:1400px){.tick:first-child span{display:none}}
 .tick.entry:after{content:"";position:absolute;top:-18px;left:50%;transform:translateX(-50%);background:#f9bd30;height:7px;width:7px;border-radius:50%}
 #cursor{top:0;left:var(--progress);height:100%}
 #cursor b,#preview{top:0;transform:translateX(-50%);border-radius:8px;background:var(--action);color:white;padding:5px 10px;font-size:14px;line-height:17px;font-weight:650;font-variant-numeric:tabular-nums}
@@ -192,7 +195,7 @@ a{color:#1b50c6;text-underline-offset:2px}
 }
 @media(max-width:900px){
   h1{font-size:23px;gap:9px}
-  #picker button{padding:0 12px}
+  #picker button{padding:0 10px}
   #controls{gap:0}
   #timeline{gap:12px}
   #tools button{width:38px;height:38px}
@@ -211,6 +214,9 @@ a{color:#1b50c6;text-underline-offset:2px}
   #regionName{font-size:11px;letter-spacing:.07em}
   #year{font-size:clamp(50px,13vw,72px);grid-row:2;margin:0 0 0 -.05em}
   #counts{grid-area:1/2/3/3;gap:3px}
+  #mainStats:has(#northAmerica:not([hidden])){grid-template-columns:auto minmax(0,1fr) auto;column-gap:7px}
+  #northAmerica{position:static;grid-area:1/2/3/3;justify-self:center;width:min(23vw,100px);max-width:95%}
+  #mainStats:has(#northAmerica:not([hidden])) #counts{grid-column:3}
   .stat{font-size:13px;gap:7px;min-height:27px}
   .stat svg{width:14px;margin-left:-4px}
   .swatch{width:11px;height:11px;border-radius:3px}
@@ -246,13 +252,13 @@ a{color:#1b50c6;text-underline-offset:2px}
 }
 @media(max-width:395px){
   #regionName{max-width:150px}
-  #picker button{padding:0 6px}
+  #picker button{padding:0 4px}
   .stat{font-size:12px}
   #list.many{column-gap:3px}
   .tick.end span{display:none}
 }
 @media(max-width:360px){
   #year{font-size:44px}
-  .tick.decade:nth-child(20n + 13) span{display:none}
+  .tick.decade:nth-child(20n + 12) span{display:none}
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
