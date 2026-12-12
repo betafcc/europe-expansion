@@ -80,6 +80,27 @@ function stat(id,count,label){
   button.querySelector("span").innerHTML="<b>"+count+"</b> "+label
   button.setAttribute("aria-label",count+" "+label+(count?", show list":""))
 }
+function paintTotals(){
+  const row=data.totals[region][year]
+  $("totals").hidden=!row
+  if(!row)return ""
+  function show(id,value,note=""){
+    const metric=$(id)
+    metric.querySelector("dd").textContent=value
+    const hint=metric.querySelector("small")
+    if(hint)hint.textContent=note
+  }
+  const millions=n=>n>=1e8?(Math.round(n/1e5)/10).toFixed(1)+"M":(Math.round(n/1e4)/100).toFixed(2)+"M"
+  const gdp=row.gdp>=1e6?(Math.round(row.gdp/1e4)/100).toFixed(2)+"T":Math.round(row.gdp/1e3)+"B"
+  const land=row.land>=1e6?millions(row.land):Math.round(row.land/1000)+"K"
+  show("pop",millions(row.pop),year>=2024?"proj.":"")
+  show("gdp",row.gdp?"$"+gdp:"From 1950",row.gdpYear||(row.gdp&&year<1960?"est.":""))
+  show("land",land+" km²")
+  $("personnel").hidden=region!=="NATO"
+  if(row.personnel)show("personnel",millions(row.personnel),row.personnelYear?row.personnelYear+" est.":year===2025?"est.":year===2014?"new series":"")
+  return [...$("totals").children].filter(el=>!el.hidden)
+    .map(el=>el.firstElementChild.textContent+" "+el.lastElementChild.textContent+".").join(" ")
+}
 function paintStory(){
   const {members,pending,joined}=snapshot
   const r=regions[region],waiting=pendingLabel()
@@ -87,6 +108,7 @@ function paintStory(){
   $("regionName").textContent=region==="NATO"&&mobile.matches?"NATO":r.name
   $("northAmerica").toggleAttribute("hidden",region!=="NATO")
   $("year").textContent=year
+  const totalsText=paintTotals()
   stat("members",members.size,"members")
   const statusName=pending.size===1&&["Candidates","Aspirants"].includes(waiting)?waiting.slice(0,-1):waiting
   stat("pending",pending.size,statusName&&statusName[0].toLowerCase()+statusName.slice(1))
@@ -102,9 +124,10 @@ function paintStory(){
   $("jump").firstElementChild.textContent=!next?"Last enlargement · "+dates.at(-1):(year<joinYear(r)?"Jump to ":"Next enlargement · ")+next
   $("jump").onclick=()=>go(Number(next||dates.at(-1)))
   $("story").classList.toggle("long",joined.length>=12)
+  $("story").classList.toggle("busy",joined.length>6)
   const summary=r.name+", "+year+". "+members.size+" members. "+(waiting?pending.size+" "+waiting+". ":"")+
     (joined.length?"Joined this year, "+joined.map(nameOf).join(", ")+". ":"")+note
-  $("announcement").textContent=summary
+  $("announcement").textContent=summary+" "+totalsText
   $("mapText").textContent=summary
 }
 function roster(key){
@@ -142,8 +165,8 @@ function fit(){
   w=area.clientWidth;h=area.clientHeight
   const bottom=$("timeline").offsetTop
   const side=mobile.matches?0:$("story").getBoundingClientRect().right
-  const top=mobile.matches?$("mainStats").getBoundingClientRect().bottom+7:$("mast").offsetTop+$("mast").offsetHeight+4
-  const base=bottom-(mobile.matches?88:13)
+  const top=mobile.matches?$("summary").offsetTop+$("mainStats").offsetHeight+80:$("mast").offsetTop+$("mast").offsetHeight+4
+  const base=bottom-(mobile.matches?(h>800?109:93):13)
   sx=Math.min((w-side-(mobile.matches?18:35))/835,(base-top)/495)
   sy=Math.min((base-top)/661,sx*1.04)
   cx=(w+side)/2-(mobile.matches?69:68)*sx
@@ -399,5 +422,6 @@ makeTicks()
 snapshot=readYear(regions[region],year)
 paintStory();fit();render()
 new ResizeObserver(()=>{clearTip();fit()}).observe($("atlas"))
+new ResizeObserver(()=>{if(mobile.matches)fit()}).observe($("mainStats"))
 mobile.addEventListener("change",()=>{paintStory();fit()})
 requestAnimationFrame(()=>area.classList.add("ready"))

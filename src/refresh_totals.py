@@ -1,0 +1,146 @@
+# /// script
+# requires-python = ">=3.10"
+# dependencies = ["openpyxl==3.1.5", "pypdf>=6,<8"]
+# ///
+"""Refresh the member totals snapshot with 'uv run src/refresh_totals.py'.
+
+Normal builds read totals.json and require no statistics services.
+"""
+import csv
+import io
+import json
+import re
+import subprocess
+from pathlib import Path
+from zipfile import ZipFile
+
+import openpyxl
+from pypdf import PdfReader
+
+ROOT = Path(__file__).resolve().parents[1]
+CACHE = ROOT / ".cache" / "stats"
+CACHE.mkdir(exist_ok=True, parents=True)
+OWID = "https://ourworldindata.org/grapher/"
+WDI = "https://api.worldbank.org/v2/en/indicator/NY.GDP.MKTP.KD?downloadformat=csv"
+DESTATIS = "https://www.destatis.de/EN/Themes/Society-Environment/Population/Current-Population/Tables/lrbev01fra.html"
+UN_ACCOUNTS = "https://unstats.un.org/unsd/amaapi/api/file/6"
+NATO = "https://www.nato.int/content/dam/nato/webready/documents/publications-and-reports/annual-reports/sgar25-en.pdf"
+
+
+def source(name, url):
+    target = CACHE / name
+    if not target.is_file():
+        temp = target.with_suffix(".part")
+        subprocess.run(["curl", "-fsSL", "--retry", "2", url, "-o", str(temp)], check=True)
+        temp.replace(target)
+    return target
+
+
+def series(name):
+    with source(name + ".csv", OWID + name + ".csv").open(encoding="utf-8-sig") as file:
+        rows = csv.reader(file)
+        next(rows)
+        for _, code, year, value, *extra in rows:
+            if code and 1949 <= int(year) <= 2026:
+                if not value and name == "population-with-un-projections":
+                    value = extra[0]
+                if value:
+                    yield (code, int(year)), float(value)
+
+
+def population():
+    values = {k: v for k, v in series("population") if k[1] == 1949}
+    values.update(series("population-with-un-projections"))
+    west = source("west.html", DESTATIS).read_text()
+    rows = re.findall(r'>(19[5-8]\d)</[^>]*>\s*<[^>]*>([\d,]+)<', west)
+    assert len(rows) == 40
+    for year, value in rows:
+        values["DEU", int(year)] = int(value.replace(",", ""))
+    return values
+
+
+def economic_output():
+    with ZipFile(source("NY.GDP.MKTP.KD.zip", WDI)) as book:
+        table = next(x for x in book.namelist() if x.startswith("API_") and x.endswith(".csv"))
+        rows = csv.reader(io.TextIOWrapper(book.open(table), encoding="utf-8-sig"))
+        years = next(r for r in rows if "Country Code" in r)[4:]
+        values = {(r[1], int(y)): float(n) for r in rows if r
+                  for y, n in zip(years, r[4:]) if n and y}
+
+    # The World Bank only has the benchmark year for Liechtenstein.
+    # Preserve UN real growth rates, scaling the series to that same benchmark.
+    book = openpyxl.load_workbook(source("una.xlsx", UN_ACCOUNTS), read_only=True, data_only=True)
+    rows = iter(book.active.values)
+    years = next(r for r in rows if r[0] == "CountryID")[3:]
+    lie = next(r for r in rows if r[1:3] == ("Liechtenstein", "Gross Domestic Product (GDP)"))
+    local = dict(zip(years, lie[3:]))
+    for year in range(1991, 2025):
+        values["LIE", year] = values["LIE", 2015] * local[year] / local[2015]
+    book.close()
+
+    # Backcast the World Bank's 1960 level using real growth within each
+    # Maddison country series. Never add currency levels from different bases.
+    history = dict(series("gdp-maddison-project-database"))
+    for (code, year), amount in history.items():
+        if 1950 <= year < 1960 and (code, 1960) in values and (code, 1960) in history:
+            values[code, year] = values[code, 1960] * amount / history[code, 1960]
+    return values
+
+
+def personnel():
+    values = dict(series("military-personnel"))
+    for year in range(1955, 1990):
+        values["DEU", year] = values["OWID_GFR", year]
+    # Iceland has no standing military. These two observations are missing.
+    for year in (2000, 2001):
+        values["ISL", year] = 0
+
+    # Table 7 already includes only the allies that belonged in each year.
+    text = PdfReader(source("nato25.pdf", NATO)).pages[70].extract_text()
+    assert "Table 7: Military personnel" in text
+    row = re.search(r"^NATO Total (.+)$", text, re.M)[1].replace(",", "").split()
+    assert len(row) == 12
+    return values, {2014+i: round(float(x)*1000) for i, x in enumerate(row)}
+
+
+def main():
+    js = 'import {regions,through} from "./src/data.js";console.log(JSON.stringify({regions,through}))'
+    source_data = json.loads(subprocess.check_output(["node", "--input-type=module", "-e", js], cwd=ROOT))
+    pop, gdp = population(), economic_output()
+    area = {code: v for (code, y), v in series("land-area-km") if y == 2023}
+    service, nato_totals = personnel()
+    totals = {}
+    for region, history in source_data["regions"].items():
+        members = set()
+        totals[region] = {}
+        for year in range(min(map(int, history["joins"])), source_data["through"]+1):
+            members.update(history["joins"].get(str(year), "").split())
+            members.difference_update(history.get("exits", {}).get(str(year), "").split())
+            # Strict lookups prevent silently publishing partial sums. Use one
+            # common observation year for every member, with its date in the UI.
+            people = sum(pop[c, year] for c in members)
+            # West German territory less inland water, Table 2.7 in Germany's
+            # first UNFCCC national communication. Other boundaries stay fixed.
+            land = sum(248620 - 4500 if c == "DEU" and year < 1990 else area[c] for c in members)
+            gdp_year = min(year, 2024 if "LIE" in members else 2025)
+            row = {"pop": round(people), "land": round(land)}
+            if year >= 1950:
+                row["gdp"] = round(sum(gdp[c, gdp_year] for c in members) / 1e6)
+                if gdp_year < year:
+                    row["gdpYear"] = gdp_year
+            if region == "NATO":
+                service_year = min(year, 2025)
+                row["personnel"] = (nato_totals[service_year] if year >= 2014 else
+                                    round(sum(service[c, year] for c in members)))
+                if service_year < year:
+                    row["personnelYear"] = service_year
+            totals[region][year] = row
+    lines = []
+    for region, years in totals.items():
+        content = ",\n".join(f'    "{y}": {json.dumps(row)}' for y, row in years.items())
+        lines.append(f'  "{region}": {{\n{content}\n  }}')
+    (ROOT / "src/totals.json").write_text("{\n" + ",\n".join(lines) + "\n}\n")
+
+
+if __name__ == "__main__":
+    main()

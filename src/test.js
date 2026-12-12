@@ -27,6 +27,13 @@ try{
     await current(year)
   }
   await current(2004)
+  const display=()=>page.locator("#totals > div:visible dd").allTextContents()
+  assert.deepEqual(await display(),["459.8M","$14.44T","3.84M km²"])
+  await key("ArrowLeft")
+  const before=await display()
+  await key("ArrowRight")
+  const after=await display()
+  assert(after.every((value,i)=>value!==before[i]))
   assert.equal(await page.locator(".tick").count(),78)
   assert.deepEqual(await page.locator(".tick.decade span").allTextContents(),["1950","1960","1970","1980","1990","2000","2010","2020"])
   assert.equal(await page.locator("#raised .top").count(),10)
@@ -65,8 +72,10 @@ try{
   await choose("Euro");await current(1973)
   await click("#jump");await current(1999)
   await key("Home");await current(1949)
+  assert(await page.locator("#totals").isHidden())
   await key("ArrowLeft");await current(1949)
   await choose("NATO");await current(1949)
+  assert.deepEqual(await display(),["331.9M","From 1950","19.68M km²","3.78M"])
   assert(await page.locator("#northAmerica").isVisible())
   assert.equal(await page.locator("#northAmerica .join").count(),2)
   assert.equal(await page.locator("#list button").count(),12)
@@ -88,6 +97,12 @@ try{
   await key("ArrowRight")
   assert.equal(await page.locator("#raised .top").getAttribute("data-code"),"SWE")
   await key("End");await current(2026)
+  assert.deepEqual(await display(),["990.1M","$45.27T","23.31M km²","3.33M"])
+  assert.deepEqual(await page.locator("#totals small").allTextContents(),["proj.","2025","2025 est."])
+  await choose("EEA")
+  assert.equal(await page.textContent("#gdp small"),"2024")
+  assert(await page.locator("#personnel").isHidden())
+  await choose("NATO")
   await key("ArrowRight");await current(2026)
   await click("#play");await current(1949)
   await page.waitForFunction(()=>document.getElementById("year").textContent==="1950",null,{timeout:3500})
@@ -116,7 +131,8 @@ try{
       return dateList.map(y=>{
         go(y)
         const codes=sel=>[...document.querySelectorAll(sel)].map(e=>e.dataset.code).sort().join(" ")
-        return {count:Number($("members").querySelector("b").textContent),
+        const totals=$("totals").hidden?[]:[...$("totals").children].filter(e=>!e.hidden).map(e=>e.querySelector("dd").textContent)
+        return {count:Number($("members").querySelector("b").textContent),totals,
           members:codes(".land.member,.land.join"),gold:codes("#raised .top,#northAmerica .join"),
           list:codes("#list button"),pending:codes(".land.candidate"),y}
       })
@@ -126,6 +142,8 @@ try{
       count=years[s.y]??count
       const tag=region+" "+s.y
       assert.equal(s.count,count,tag)
+      assert.equal(s.totals.length,count?(region==="NATO"?4:3):0,tag)
+      for(const value of s.totals)assert(!/NaN|undefined|Infinity|^$/.test(value),tag)
       const countries=s.members.split(" ").filter(Boolean)
       assert.equal(countries.length,count,tag)
       assert.equal(s.gold,s.list,tag)
@@ -149,13 +167,21 @@ try{
     await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))))
     const problems=await page.evaluate(()=>{
       const errors=[]
-      for(const [id,y] of [["EU",2004],["EU",2026],["EFTA",1960],["EEA",1994],["Euro",1999],["Schengen",2024],["NATO",1949],["NATO",2004],["NATO",2026]]){
+      for(const [id,y] of [["EU",2004],["EU",2026],["EFTA",1960],["EEA",1994],["Euro",1999],["Schengen",2024],["NATO",1949],["NATO",2004],["NATO",2014],["NATO",2026]]){
         region=id;go(y);fit()
         const rect=el=>el.getBoundingClientRect()
         const mast=rect($("mast")),dock=rect($("timeline")),story=rect($("mainStats")),event=rect($("event"))
         if(mast.bottom>story.top||event.bottom>dock.top||rect($("info")).right>w+1||rect($("picker")).right>w+1)
           errors.push([id,y,"overlap",mast.bottom,story.top,event.bottom,dock.top])
         const picker=rect($("picker"))
+        const metrics=rect($("totals"))
+        if(story.bottom>metrics.top||metrics.bottom>event.top)errors.push([id,y,"totals overlap"])
+        for(const row of $("totals").children){
+          if(row.hidden)continue
+          const value=rect(row.querySelector("dd")),label=rect(row.querySelector("dt"))
+          if(mobile.matches?value.right>rect(row).right+1:label.right>value.left)
+            errors.push([id,y,row.id,"crowded value"])
+        }
         if(rect($("picker").lastElementChild).right>picker.right)errors.push([id,y,"picker overflow"])
         if(id==="NATO"){
           const insetBox=rect($("northAmerica"))

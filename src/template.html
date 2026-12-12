@@ -54,14 +54,22 @@
     <button id="info" class="surface" title="About and sources" aria-label="About and sources">[icon:info]</button>
   </header>
   <section id="story" aria-label="Year summary">
-    <div id="mainStats">
-      <h2 id="regionName">European Union</h2>
-      <div id="year">2004</div>
-      <div id="counts">
-        <button id="members" class="stat"><i class="swatch blue"></i><span></span>[icon:chevron-right]</button>
-        <button id="pending" class="stat"><i class="swatch pale"></i><span></span>[icon:chevron-right]</button>
+    <div id="summary">
+      <div id="mainStats">
+        <h2 id="regionName">European Union</h2>
+        <div id="year">2004</div>
+        <div id="counts">
+          <button id="members" class="stat"><i class="swatch blue"></i><span></span>[icon:chevron-right]</button>
+          <button id="pending" class="stat"><i class="swatch pale"></i><span></span>[icon:chevron-right]</button>
+        </div>
+        <svg id="northAmerica" viewBox="0 0 124 90" role="img" aria-label="Canada and the United States, founding NATO members" hidden>[inset]</svg>
       </div>
-      <svg id="northAmerica" viewBox="0 0 124 90" role="img" aria-label="Canada and the United States, founding NATO members" hidden>[inset]</svg>
+      <dl id="totals" aria-label="Combined member totals">
+        <div id="pop"><dt>[icon:users-round]Population <small></small></dt><dd></dd></div>
+        <div id="gdp"><dt>[icon:chart-no-axes-column]Real GDP <small></small></dt><dd></dd></div>
+        <div id="land"><dt>[icon:map]Land area</dt><dd></dd></div>
+        <div id="personnel" hidden><dt>[icon:shield]Personnel <small></small></dt><dd></dd></div>
+      </dl>
     </div>
     <div id="event">
       <h3 id="joined"></h3>
