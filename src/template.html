@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Europe expansion</title>
+<meta name="theme-color" content="#e6f0f8">
+<link rel="icon" href="[emblem]">
+<style>
+@font-face{font-family:Inter; font-style:normal; font-weight:100 900; font-display:swap; src:url(data:font/woff2;base64,[font]) format("woff2")}
+[styles]
+</style>
+</head>
+<body>
+<main id="atlas">
+  <div id="canvas">
+    <svg id="map" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="mapText">
+      <title id="mapText">Map of Europe</title>
+      <defs>
+        [defs]
+        <filter id="coast" x="-4%" y="-4%" width="108%" height="108%" color-interpolation-filters="sRGB">
+          <feDropShadow dx=".8" dy="2.3" stdDeviation="3" flood-color="#325876" flood-opacity=".28"/>
+        </filter>
+        <filter id="lift" x="-30%" y="-35%" width="160%" height="190%" color-interpolation-filters="sRGB">
+          <feDropShadow dx=".7" dy="3" stdDeviation="3" flood-color="#122951" flood-opacity=".46"/>
+        </filter>
+        <linearGradient id="gold" x2="0.35" y2="1">
+          <stop stop-color="#ffe170"/><stop offset="1" stop-color="#ffbf27"/>
+        </linearGradient>
+      </defs>
+      <g id="view">
+        [grid]
+        <g id="earth">[countries]</g>
+        [lakes]
+        [relief]
+        <g id="raised"></g>
+        <g id="points"></g>
+        <g id="words"></g>
+        <g id="outline"></g>
+      </g>
+    </svg>
+  </div>
+  <div class="wash"></div>
+  <header id="mast">
+    <h1><img src="[emblem]" alt="" width="45" height="45">Europe expansion</h1>
+    <div id="picker" role="group" aria-label="Region">
+      <button aria-pressed="true" data-region="EU">EU</button>
+      <button aria-pressed="false" data-region="Euro">Euro</button>
+      <button aria-pressed="false" data-region="Schengen">Schengen</button>
+      <button aria-pressed="false" data-region="EEA">EEA</button>
+      <button aria-pressed="false" data-region="EFTA">EFTA</button>
+    </div>
+    <button id="info" class="surface" title="About and sources" aria-label="About and sources">[icon:info]</button>
+  </header>
+  <section id="story" aria-label="Year summary">
+    <div id="mainStats">
+      <h2 id="regionName">European Union</h2>
+      <div id="year">2004</div>
+      <div id="counts">
+        <button id="members" class="stat"><i class="swatch blue"></i><span></span>[icon:chevron-right]</button>
+        <button id="pending" class="stat"><i class="swatch pale"></i><span></span>[icon:chevron-right]</button>
+      </div>
+    </div>
+    <div id="event">
+      <h3 id="joined"></h3>
+      <div id="list"></div>
+      <p id="note"></p>
+      <button id="jump" hidden><span></span>[icon:arrow-right]</button>
+    </div>
+  </section>
+  <div id="tools">
+    <div class="surface">
+      <button id="zoomIn" aria-label="Zoom in" title="Zoom in">[icon:plus]</button>
+      <button id="zoomOut" aria-label="Zoom out" title="Zoom out">[icon:minus]</button>
+    </div>
+    <button id="fit" class="surface" title="Fit Europe" aria-label="Fit Europe">[icon:maximize]</button>
+  </div>
+  <div id="tip" hidden></div>
+  <section id="timeline" class="surface" aria-label="Timeline">
+    <div id="controls">
+      <button id="prev" title="Previous year (←)" aria-label="Previous year">[icon:chevron-left]</button>
+      <button id="play" title="Play timeline (Space)" aria-label="Play timeline">[icon:play][icon:pause]</button>
+      <button id="next" title="Next year (→)" aria-label="Next year">[icon:chevron-right]</button>
+    </div>
+    <div class="divider"></div>
+    <div id="ruler">
+      <div id="track"></div>
+      <div id="ticks"></div>
+      <div id="cursor"><b></b><i></i></div>
+      <span id="preview" hidden></span>
+      <input id="scrub" type="range" aria-label="Year" step="1" value="2004" min="1958" max="2026">
+    </div>
+  </section>
+  <span id="announcement" class="sr" role="status" aria-live="polite"></span>
+</main>
+<dialog id="about">[about]</dialog>
+<dialog id="roster">
+  <header><h2></h2><button class="close" aria-label="Close">[icon:x]</button></header>
+  <div class="copy"></div>
+</dialog>
+<script>
+const data=[data];
+[code]
+</script>
+</body>
+</html>
