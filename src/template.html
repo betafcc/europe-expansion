@@ -30,7 +30,11 @@
       </defs>
       <g id="view">
         [grid]
-        <g id="earth">[countries]</g>
+        <g id="earth">
+          [countries]
+          <path id="bloc" class="merged"/>
+          <path id="accessions" class="merged"/>
+        </g>
         [lakes]
         [relief]
         <g id="raised"></g>
@@ -51,6 +55,9 @@
       <button aria-pressed="false" data-region="EFTA">EFTA</button>
       <button aria-pressed="false" data-region="NATO">NATO</button>
     </div>
+    <button id="borders" role="switch" aria-checked="true" aria-label="Member borders and country labels" aria-controls="map northAmerica" class="surface" title="Show or hide borders and country names within the group">
+      <span><span>Member </span>borders</span><i aria-hidden="true"></i>
+    </button>
     <button id="info" class="surface" title="About and sources" aria-label="About and sources">[icon:info]</button>
   </header>
   <section id="story" aria-label="Year summary">
@@ -62,8 +69,9 @@
           <button id="members" class="stat"><i class="swatch blue"></i><span></span>[icon:chevron-right]</button>
           <button id="pending" class="stat"><i class="swatch pale"></i><span></span>[icon:chevron-right]</button>
         </div>
-        <svg id="northAmerica" viewBox="0 0 124 90" role="img" aria-label="Canada and the United States, founding NATO members" hidden>[inset]</svg>
+        <svg id="northAmerica" viewBox="0 0 124 90" role="img" aria-label="Canada and the United States, founding NATO members" hidden>[inset]<path id="allies" class="merged"/></svg>
       </div>
+      <div id="comparison"><span>[icon:globe]World share</span><span id="baseline"></span></div>
       <dl id="totals" aria-label="Combined member totals">
         <div id="pop"><dt>[icon:users-round]Population <small></small></dt><dd></dd></div>
         <div id="gdp"><dt>[icon:chart-no-axes-column]Real GDP <small></small></dt><dd></dd></div>
@@ -86,6 +94,14 @@
     <button id="fit" class="surface" title="Fit Europe" aria-label="Fit Europe">[icon:maximize]</button>
   </div>
   <div id="tip" hidden></div>
+  <aside id="ranking" class="surface" aria-labelledby="rankTitle" hidden>
+    <header>
+      <div><h2 id="rankTitle"></h2><p id="rankTotal"></p></div>
+      <button class="close" aria-label="Close ranking">[icon:x]</button>
+    </header>
+    <ol id="rankRows" tabindex="0" aria-label="Ranked countries and selected group"></ol>
+    <p id="rankFoot"></p>
+  </aside>
   <section id="timeline" class="surface" aria-label="Timeline">
     <div id="controls">
       <button id="prev" title="Previous year (←)" aria-label="Previous year">[icon:chevron-left]</button>

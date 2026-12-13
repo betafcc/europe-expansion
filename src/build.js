@@ -10,6 +10,7 @@ const emblem=svgURI(read("node_modules/flag-icons/flags/4x3/eu.svg")
   .replace("0 0 640 480","85 7.3 470 470").replace("#039","#1748cc").replace("#fc0","#ffdc4c"))
 const map=await makeMap()
 const totals=JSON.parse(src("totals.json"))
+const world=JSON.parse(src("world.json"))
 const flags={}
 for(const feature of JSON.parse(read(".cache/countries.json")).features){
   const {ADM0_A3:code,ISO_A2_EH:iso}=feature.properties
@@ -40,8 +41,8 @@ const html=src("template.html")
   .replaceAll("[emblem]",emblem)
   .replace("[font]",base64("@fontsource-variable/inter/files/inter-latin-wght-normal.woff2"))
   .replace("[styles]",()=>src("style.css"))
-  .replace("[data]",()=>JSON.stringify({regions,through,totals,flags,labels,urals:position(59.3,59),names:map.ids}))
-  .replace("[code]",()=>src("app.js"))
+  .replace("[data]",()=>JSON.stringify({regions,through,totals,world,flags,labels,urals:position(59.3,59),names:map.ids}))
+  .replace("[code]",()=>src("comparisons.js")+"\n"+src("app.js"))
   .replace("</body>",()=>"<!--\n"+licenses.replaceAll("--","–")+"\n-->\n</body>")
 writeFileSync("index.html",html)
 console.log("Wrote self-contained index.html ("+(Buffer.byteLength(html)/1e6).toFixed(2)+" MB)")

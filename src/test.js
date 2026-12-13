@@ -27,13 +27,60 @@ try{
     await current(year)
   }
   await current(2004)
-  const display=()=>page.locator("#totals > div:visible dd").allTextContents()
+  const display=()=>page.locator("#totals > div:visible dd:first-of-type").allTextContents()
   assert.deepEqual(await display(),["459.8M","$14.44T","3.84M km²"])
+  const changes=()=>page.locator("#totals .change:visible").allTextContents()
+  const shares=()=>page.locator("#totals .share:visible b").allTextContents()
+  assert.equal(await page.textContent("#baseline"),"vs EU 2003")
+  assert.deepEqual(await changes(),["+76.6M (+20%)","+$1.07T (+8%)","+720K (+23.1%)"])
+  assert.deepEqual(await shares(),["7.1%","26.5%","3%"])
+  const card=page.locator("#ranking")
+  await page.locator("#gdp .peer[data-key=USA]").hover()
+  assert(await card.isVisible())
+  assert.equal(await page.textContent("#rankTitle"),"Real GDP · 2004")
+  assert.equal(await page.textContent("#rankRows li.active strong"),"United States")
+  assert.equal(await page.textContent("#rankRows .selected span:first-child"),"2")
+  assert.equal(await page.textContent("#rankRows .selected strong"),"EU")
+  assert.equal(await page.locator("#rankRows li[data-key=DEU]").count(),0)
+  await page.locator("#rankRows li[data-key=JPN]").hover()
+  assert.equal(await page.getAttribute("#gdp .stack .active","data-key"),"JPN")
+  await click("#ranking .close")
+  assert(await card.isHidden())
+  await page.locator("#pop .share").focus()
+  await key("Enter")
+  assert(await card.isVisible())
+  assert.equal(await page.textContent("#rankRows .selected span:first-child"),"3")
+  assert.equal(await page.textContent("#rankRows .selected b"),"7.1%")
+  await key("Escape")
+  assert(await card.isHidden())
   await key("ArrowLeft")
+  assert.equal(await page.textContent("#baseline"),"vs EU 2004")
+  assert.equal(await page.locator("#totals .loss").count(),3)
+  assert.equal(await page.textContent("#pop .loss"),"−76.6M (−16.7%)")
   const before=await display()
   await key("ArrowRight")
   const after=await display()
   assert(after.every((value,i)=>value!==before[i]))
+  await choose("Euro")
+  assert.equal(await page.textContent("#baseline"),"vs EU 2004")
+  assert.equal(await page.textContent("#gdp .loss"),"−$3.99T (−27.6%)")
+  await choose("EU")
+  assert.equal(await page.textContent("#baseline"),"vs Euro 2004")
+  await key("ArrowRight")
+  assert.equal(await page.textContent("#land .change"),"No change")
+  const slider=await page.locator("#ruler").boundingBox()
+  const pixel=y=>slider.x+(y-1949)*slider.width/77
+  await page.mouse.move(pixel(2005),slider.y+36)
+  await page.mouse.down()
+  await page.mouse.move(pixel(2002),slider.y+36,{steps:5})
+  assert.equal(await page.textContent("#baseline"),"vs EU 2005")
+  await page.mouse.move(pixel(1995),slider.y+36,{steps:6})
+  await page.mouse.up()
+  await current(1995)
+  assert.equal(await page.textContent("#baseline"),"vs EU 2005")
+  await key("ArrowLeft")
+  assert.equal(await page.textContent("#baseline"),"vs EU 1995")
+  await scrub(2004)
   assert.equal(await page.locator(".tick").count(),78)
   assert.deepEqual(await page.locator(".tick.decade span").allTextContents(),["1950","1960","1970","1980","1990","2000","2010","2020"])
   assert.equal(await page.locator("#raised .top").count(),10)
@@ -60,6 +107,41 @@ try{
     assert.equal(await page.evaluate(()=>focused),code)
   }
   for(const code of ["FRA","POL","ROU","TUR","MLT","CYP","DEU"])await hover(code)
+  const borders=page.getByRole("switch",{name:"Member borders and country labels"})
+  const groupName=()=>page.locator("#words .region").allTextContents()
+  assert.equal(await borders.getAttribute("aria-checked"),"true")
+  await borders.click()
+  assert.equal(await borders.getAttribute("aria-checked"),"false")
+  await current(2004)
+  assert.deepEqual(await groupName(),["EU"])
+  assert.equal(await page.locator("#words .member,#words .join,#raised .top").count(),0)
+  assert((await page.locator("#words .candidate").allTextContents()).includes("Romania"))
+  assert((await page.locator("#words .other").allTextContents()).includes("Norway"))
+  await hover("POL")
+  assert(await page.locator("#tip").isVisible())
+  assert.equal(await page.locator("#outline use").count(),0)
+  await hover("ROU")
+  assert.equal(await page.locator("#outline use").count(),1)
+  await click("#zoomIn")
+  assert.deepEqual(await groupName(),["EU"])
+  await click("#fit")
+  await key("ArrowRight")
+  await current(2005)
+  assert.deepEqual(await groupName(),["EU"])
+  await choose("Schengen")
+  assert.deepEqual(await groupName(),["Schengen"])
+  await scrub(1994)
+  assert.deepEqual(await groupName(),[])
+  await key("ArrowRight")
+  assert.deepEqual(await groupName(),["Schengen"])
+  await choose("EU");await scrub(2004)
+  await borders.focus();await key("Space")
+  assert.equal(await borders.getAttribute("aria-checked"),"true")
+  assert.deepEqual(await groupName(),[])
+  assert.equal(await page.getAttribute("#bloc","d"),"")
+  assert.equal(await page.locator("#raised .top").count(),10)
+  assert((await page.locator("#words .member").allTextContents()).includes("France"))
+  assert((await page.locator("#words .join").allTextContents()).includes("Poland"))
   await key("ArrowLeft");await current(2003)
   await click("#next");await current(2004)
   await key("ArrowRight");await current(2005)
@@ -71,10 +153,14 @@ try{
   await scrub(1973)
   await choose("Euro");await current(1973)
   await click("#jump");await current(1999)
+  assert.equal(await page.textContent("#baseline"),"")
+  assert.equal(await page.locator("#totals .gain,#totals .loss").count(),0)
   await key("Home");await current(1949)
   assert(await page.locator("#totals").isHidden())
   await key("ArrowLeft");await current(1949)
   await choose("NATO");await current(1949)
+  assert(await page.locator("#gdp .share").isHidden())
+  assert.equal(await page.textContent("#gdp .unavailable"),"World data from 1960")
   assert.deepEqual(await display(),["331.9M","From 1950","19.68M km²","3.78M"])
   assert(await page.locator("#northAmerica").isVisible())
   assert.equal(await page.locator("#northAmerica .join").count(),2)
@@ -89,11 +175,19 @@ try{
   const northAmerica=await page.locator("#northAmerica").boundingBox()
   await page.mouse.move(northAmerica.x+northAmerica.width*.62,northAmerica.y+northAmerica.height*.76)
   assert.equal(await page.evaluate(()=>focused),"USA")
+  await scrub(2013)
+  await key("ArrowRight")
+  assert.equal(await page.textContent("#personnel .change"),"—")
   await scrub(2022)
+  await click("#personnel .share")
+  assert.equal(await page.textContent("#rankTitle"),"Personnel · 2022")
+  assert.equal(await page.locator("#rankRows li[data-key=USA],#rankRows li[data-key=CAN]").count(),0)
+  await key("Escape")
   await hover("SWE")
   assert.match(await page.textContent("#tip"),/Aspirant since 2022/)
   await key("ArrowRight")
   assert.equal(await page.locator("#raised .top").getAttribute("data-code"),"FIN")
+  assert(await page.locator("#personnel .share").isHidden())
   await key("ArrowRight")
   assert.equal(await page.locator("#raised .top").getAttribute("data-code"),"SWE")
   await key("End");await current(2026)
@@ -101,6 +195,9 @@ try{
   assert.deepEqual(await page.locator("#totals small").allTextContents(),["proj.","2025","2025 est."])
   await choose("EEA")
   assert.equal(await page.textContent("#gdp small"),"2024")
+  await click("#gdp .share")
+  assert.equal(await page.textContent("#rankTitle"),"Real GDP · 2024")
+  await key("Escape")
   assert(await page.locator("#personnel").isHidden())
   await choose("NATO")
   await key("ArrowRight");await current(2026)
@@ -132,7 +229,19 @@ try{
         go(y)
         const codes=sel=>[...document.querySelectorAll(sel)].map(e=>e.dataset.code).sort().join(" ")
         const totals=$("totals").hidden?[]:[...$("totals").children].filter(e=>!e.hidden).map(e=>e.querySelector("dd").textContent)
-        return {count:Number($("members").querySelector("b").textContent),totals,
+        const failures=[]
+        if(totals.length)for(const id of Object.keys(metrics)){
+          const r=rankings[id]
+          const expected=id==="pop"||id==="land"||id==="gdp"&&y>=1960||id==="personnel"&&region==="NATO"&&y<=2022
+          if(!!r!==expected)failures.push(id+" coverage")
+          if(!r)continue
+          if(r.entries.some((e,i)=>snapshot.members.has(e.code)||i&&r.entries[i-1].value<e.value||!e.name||!Number.isFinite(e.share)))
+            failures.push(id+" ranking")
+          if(r.group.value!==data.totals[region][y][id]||r.segments.filter(e=>e.group).length!==1||
+             r.segments.some((e,i)=>i&&e.share>r.segments[i-1].share)||!(r.rest>0&&r.rest<100))
+            failures.push(id+" stack")
+        }
+        return {count:Number($("members").querySelector("b").textContent),totals,failures,
           members:codes(".land.member,.land.join"),gold:codes("#raised .top,#northAmerica .join"),
           list:codes("#list button"),pending:codes(".land.candidate"),y}
       })
@@ -141,6 +250,7 @@ try{
     for(const s of snapshots){
       count=years[s.y]??count
       const tag=region+" "+s.y
+      assert.deepEqual(s.failures,[],tag)
       assert.equal(s.count,count,tag)
       assert.equal(s.totals.length,count?(region==="NATO"?4:3):0,tag)
       for(const value of s.totals)assert(!/NaN|undefined|Infinity|^$/.test(value),tag)
@@ -162,7 +272,33 @@ try{
   }
   await choose("EU");await scrub(2004)
   assert(await page.locator("#northAmerica").isHidden())
-  for(const [width,height] of [[1920,1080],[1440,900],[1280,720],[1280,800],[1024,768],[820,740],[768,1024],[390,844],[320,690]]){
+  await borders.click()
+  for(const [id,years] of Object.entries(totals)){
+    await choose(id)
+    const errors=await page.evaluate(first=>{
+      const failures=[]
+      for(const y of dateList){
+        go(y)
+        const merged=$("bloc").getAttribute("d")
+        const gold=$("accessions").getAttribute("d")
+        const labels=[...$("words").querySelectorAll(".region")].map(el=>el.textContent)
+        if(labels.length!==(y>=first?1:0)||labels.length&&labels[0]!==region||
+           document.querySelector("#words .member,#words .join,#raised .top"))
+          failures.push([y,"label or raised shape"])
+        if(!!$("allies").getAttribute("d")!==(region==="NATO"))failures.push([y,"inset"])
+        const paths=[...document.querySelectorAll("#earth .member,#earth .join")]
+          .map(el=>[document.querySelector(el.getAttribute("href")).getAttribute("d"),el.classList.contains("join")])
+        for(const [fill,parts] of [[merged,paths],[gold,paths.filter(([,joined])=>joined)]]){
+          if(fill.length!==parts.reduce((sum,[path])=>sum+path.length,0)||parts.some(([path])=>!fill.includes(path)))
+            failures.push([y,"compound fill"])
+        }
+      }
+      return failures
+    },Number(Object.keys(years)[0]))
+    assert.deepEqual(errors,[],id)
+  }
+  const viewports=[[1920,1080],[1440,900],[1280,720],[1280,800],[1024,768],[960,570],[901,700],[820,740],[761,705],[768,1024],[390,844],[375,812],[320,690]]
+  for(const [width,height] of viewports){
     await page.setViewportSize({width,height})
     await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))))
     const problems=await page.evaluate(()=>{
@@ -174,12 +310,22 @@ try{
         if(mast.bottom>story.top||event.bottom>dock.top||rect($("info")).right>w+1||rect($("picker")).right>w+1)
           errors.push([id,y,"overlap",mast.bottom,story.top,event.bottom,dock.top])
         const picker=rect($("picker"))
+        const toggle=rect($("borders"))
+        const title=rect(document.querySelector("h1"))
+        if(toggle.right>rect($("info")).left||toggle.left<title.right||
+           (mobile.matches?toggle.bottom>picker.top:toggle.left<picker.right))
+          errors.push([id,y,"switch overlap"])
         const metrics=rect($("totals"))
+        const caption=rect(document.querySelector("#words .region"))
+        if(caption.top<(mobile.matches?metrics.bottom:mast.bottom)||caption.bottom>dock.top||caption.left<0||caption.right>w)
+          errors.push([id,y,"group label outside map"])
         if(story.bottom>metrics.top||metrics.bottom>event.top)errors.push([id,y,"totals overlap"])
         for(const row of $("totals").children){
           if(row.hidden)continue
           const value=rect(row.querySelector("dd")),label=rect(row.querySelector("dt"))
-          if(mobile.matches?value.right>rect(row).right+1:label.right>value.left)
+          const change=rect(row.querySelector(".change"))
+          if(mobile.matches?Math.max(value.right,label.right,change.right)>rect(row).right+1:
+             label.right>value.left||value.right>change.left||change.right>metrics.right+1)
             errors.push([id,y,row.id,"crowded value"])
         }
         if(rect($("picker").lastElementChild).right>picker.right)errors.push([id,y,"picker overflow"])
@@ -198,12 +344,19 @@ try{
         }
         if(!mobile.matches&&rect($("list")).right>cx-325*sx)errors.push([id,y,"map/list overlap"])
       }
+      region="EFTA";go(2026);fit()
+      openRanking("pop",true)
+      const box=$("ranking").getBoundingClientRect(),scroll=$("rankRows").getBoundingClientRect()
+      const selected=$("rankRows").querySelector(".selected").getBoundingClientRect()
+      if(box.left<0||box.right>w+1||box.bottom>$("timeline").offsetTop||selected.bottom>scroll.bottom+1||selected.top<scroll.top-1)
+        errors.push(["ranking outside viewport"])
+      closeRanking()
       return errors
     })
     if(problems.length)issues.push({width,height,problems})
   }
   assert.deepEqual(issues,[])
-  console.log("Offline checks passed for all 468 region/year combinations, interactions and 9 viewport sizes.")
+  console.log("Offline checks passed for all 468 region/year combinations in both border modes, interactions and "+viewports.length+" viewport sizes.")
 }finally{
   await browser.close()
   rmSync(folder,{recursive:true,force:true})

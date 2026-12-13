@@ -2,9 +2,9 @@
 # requires-python = ">=3.10"
 # dependencies = ["openpyxl==3.1.5", "pypdf>=6,<8"]
 # ///
-"""Refresh the member totals snapshot with 'uv run src/refresh_totals.py'.
+"""Refresh member totals and world comparisons with 'uv run src/refresh_totals.py'.
 
-Normal builds read totals.json and require no statistics services.
+Normal builds read totals.json and world.json and require no statistics services.
 """
 import csv
 import io
@@ -36,31 +36,38 @@ def source(name, url):
     return target
 
 
-def series(name):
+def series(name, names=None):
     with source(name + ".csv", OWID + name + ".csv").open(encoding="utf-8-sig") as file:
         rows = csv.reader(file)
         next(rows)
-        for _, code, year, value, *extra in rows:
+        for country, code, year, value, *extra in rows:
             if code and 1949 <= int(year) <= 2026:
+                if names is not None:
+                    names[code] = country
                 if not value and name == "population-with-un-projections":
                     value = extra[0]
                 if value:
                     yield (code, int(year)), float(value)
 
 
-def population():
-    values = {k: v for k, v in series("population") if k[1] == 1949}
-    values.update(series("population-with-un-projections"))
+def population(names):
+    values = {k: v for k, v in series("population", names) if k[1] == 1949}
+    values.update(series("population-with-un-projections", names))
     west = source("west.html", DESTATIS).read_text()
     rows = re.findall(r'>(19[5-8]\d)</[^>]*>\s*<[^>]*>([\d,]+)<', west)
     assert len(rows) == 40
     for year, value in rows:
+        values["DDR", int(year)] = values["DEU", int(year)] - int(value.replace(",", ""))
         values["DEU", int(year)] = int(value.replace(",", ""))
     return values
 
 
 def economic_output():
     with ZipFile(source("NY.GDP.MKTP.KD.zip", WDI)) as book:
+        # Only individual economies have a region in the country metadata.
+        meta = next(x for x in book.namelist() if x.startswith("Metadata_Country"))
+        records = csv.DictReader(io.TextIOWrapper(book.open(meta), encoding="utf-8-sig"))
+        economies = {r["Country Code"]: r["TableName"] for r in records if r["Region"]}
         table = next(x for x in book.namelist() if x.startswith("API_") and x.endswith(".csv"))
         rows = csv.reader(io.TextIOWrapper(book.open(table), encoding="utf-8-sig"))
         years = next(r for r in rows if "Country Code" in r)[4:]
@@ -84,11 +91,11 @@ def economic_output():
     for (code, year), amount in history.items():
         if 1950 <= year < 1960 and (code, 1960) in values and (code, 1960) in history:
             values[code, year] = values[code, 1960] * amount / history[code, 1960]
-    return values
+    return values, economies
 
 
-def personnel():
-    values = dict(series("military-personnel"))
+def personnel(names):
+    values = dict(series("military-personnel", names))
     for year in range(1955, 1990):
         values["DEU", year] = values["OWID_GFR", year]
     # Iceland has no standing military. These two observations are missing.
@@ -103,12 +110,56 @@ def personnel():
     return values, {2014+i: round(float(x)*1000) for i, x in enumerate(row)}
 
 
+WEST_LAND = 248620 - 4500  # Germany's first UNFCCC national communication, table 2.7
+
+
+def world_snapshot(names, pop, gdp, economies, area, service, through):
+    """Keep annual country values once. The browser replaces members with the selected bloc."""
+    def annual(values, years, eligible, world_code, scale=1):
+        result = {year: {} for year in years}
+        for (code, year), value in sorted(values.items()):
+            if year in result and (code == world_code or code in eligible):
+                result[year]["world" if code == world_code else code] = round(value / scale)
+        assert all(row["world"] > 0 for row in result.values())
+        return result
+
+    countries = {c for c in names if len(c) == 3} | {"OWID_KOS", "DDR"}
+    population_data = annual(pop, range(1949, through+1), countries, "OWID_WRL")
+    output = annual(gdp, range(1960, 2026), economies, "WLD", 1e6)
+    land = {c: round(v) for c, v in area.items() if c in countries}
+    land["world"] = round(area["OWID_WRL"])
+    split = dict(land, DEU=WEST_LAND, DDR=land["DEU"]-WEST_LAND)
+
+    # COW has no world row. Sum reporting countries, with NATO counted once
+    # in the browser. The Germany and West Germany rows overlap in 1990.
+    forces = {}
+    for (code, year), value in sorted(service.items()):
+        if code == "OWID_GFR" or year == 1990 and code == "OWID_GDR":
+            continue
+        forces.setdefault(year, {})[code] = round(value)
+
+    used = set(land) | {"DDR"}
+    for table in (population_data, output, forces):
+        for row in table.values():
+            used.update(row)
+    names = {**economies, **names, "DDR": "East Germany", "TUR": "Türkiye"}
+    snapshot = {
+        "names": {k: names[k] for k in sorted(used - {"world"})},
+        "pop": population_data, "gdp": output, "land": {"split": split, "united": land},
+        "personnel": forces
+    }
+    return snapshot
+
+
 def main():
     js = 'import {regions,through} from "./src/data.js";console.log(JSON.stringify({regions,through}))'
     source_data = json.loads(subprocess.check_output(["node", "--input-type=module", "-e", js], cwd=ROOT))
-    pop, gdp = population(), economic_output()
+    names = {}
+    pop = population(names)
+    gdp, economies = economic_output()
     area = {code: v for (code, y), v in series("land-area-km") if y == 2023}
-    service, nato_totals = personnel()
+    service, nato_totals = personnel(names)
+    world = world_snapshot(names, pop, gdp, economies, area, service, source_data["through"])
     totals = {}
     for region, history in source_data["regions"].items():
         members = set()
@@ -121,7 +172,7 @@ def main():
             people = sum(pop[c, year] for c in members)
             # West German territory less inland water, Table 2.7 in Germany's
             # first UNFCCC national communication. Other boundaries stay fixed.
-            land = sum(248620 - 4500 if c == "DEU" and year < 1990 else area[c] for c in members)
+            land = sum(WEST_LAND if c == "DEU" and year < 1990 else area[c] for c in members)
             gdp_year = min(year, 2024 if "LIE" in members else 2025)
             row = {"pop": round(people), "land": round(land)}
             if year >= 1950:
@@ -140,6 +191,12 @@ def main():
         content = ",\n".join(f'    "{y}": {json.dumps(row)}' for y, row in years.items())
         lines.append(f'  "{region}": {{\n{content}\n  }}')
     (ROOT / "src/totals.json").write_text("{\n" + ",\n".join(lines) + "\n}\n")
+    # One row per observation year to keep updates reviewable.
+    sections = []
+    for key, table in world.items():
+        rows = ",\n".join(f'    "{y}": {json.dumps(row, separators=(",", ":"))}' for y, row in table.items())
+        sections.append(f'  "{key}": {{\n{rows}\n  }}')
+    (ROOT / "src/world.json").write_text("{\n" + ",\n".join(sections) + "\n}\n")
 
 
 if __name__ == "__main__":

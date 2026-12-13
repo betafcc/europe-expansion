@@ -4,9 +4,9 @@ const {regions,names,labels,flags,through,urals}=data
 const start=Math.min(...Object.values(regions).flatMap(r=>Object.keys(r.joins)))
 const mobile=matchMedia("(max-width:760px),(max-aspect-ratio: 1/1)")
 const reduced=matchMedia("(prefers-reduced-motion: reduce)")
-let region="EU",year=2004,playing=0,snapshot,focused=null,pinned=false
+let region="EU",year=2004,playing=0,snapshot,focused=null,pinned=false,showBorders=true
 const lands=[...document.querySelectorAll(".land")]
-const inset=new Map([...$("northAmerica").children].map(el=>[el.dataset.code,el]))
+const inset=new Map([...$("northAmerica").querySelectorAll(".land")].map(el=>[el.dataset.code,el]))
 const btns=[...$("picker").children]
 const area=$("map"), tip=$("tip"), ruler=$("ruler"), scrub=$("scrub")
 const dateList=Array.from({length:through-start+1},(_,i)=>start+i)
@@ -80,27 +80,6 @@ function stat(id,count,label){
   button.querySelector("span").innerHTML="<b>"+count+"</b> "+label
   button.setAttribute("aria-label",count+" "+label+(count?", show list":""))
 }
-function paintTotals(){
-  const row=data.totals[region][year]
-  $("totals").hidden=!row
-  if(!row)return ""
-  function show(id,value,note=""){
-    const metric=$(id)
-    metric.querySelector("dd").textContent=value
-    const hint=metric.querySelector("small")
-    if(hint)hint.textContent=note
-  }
-  const millions=n=>n>=1e8?(Math.round(n/1e5)/10).toFixed(1)+"M":(Math.round(n/1e4)/100).toFixed(2)+"M"
-  const gdp=row.gdp>=1e6?(Math.round(row.gdp/1e4)/100).toFixed(2)+"T":Math.round(row.gdp/1e3)+"B"
-  const land=row.land>=1e6?millions(row.land):Math.round(row.land/1000)+"K"
-  show("pop",millions(row.pop),year>=2024?"proj.":"")
-  show("gdp",row.gdp?"$"+gdp:"From 1950",row.gdpYear||(row.gdp&&year<1960?"est.":""))
-  show("land",land+" km²")
-  $("personnel").hidden=region!=="NATO"
-  if(row.personnel)show("personnel",millions(row.personnel),row.personnelYear?row.personnelYear+" est.":year===2025?"est.":year===2014?"new series":"")
-  return [...$("totals").children].filter(el=>!el.hidden)
-    .map(el=>el.firstElementChild.textContent+" "+el.lastElementChild.textContent+".").join(" ")
-}
 function paintStory(){
   const {members,pending,joined}=snapshot
   const r=regions[region],waiting=pendingLabel()
@@ -139,7 +118,7 @@ function roster(key){
   showDialog(dialog)
 }
 function showDialog(d){
-  stop();clearTip()
+  stop();clearTip();closeRanking()
   d.showModal()
   d.querySelector(".copy").scrollTop=0
 }
@@ -165,7 +144,9 @@ function fit(){
   w=area.clientWidth;h=area.clientHeight
   const bottom=$("timeline").offsetTop
   const side=mobile.matches?0:$("story").getBoundingClientRect().right
-  const top=mobile.matches?$("summary").offsetTop+$("mainStats").offsetHeight+80:$("mast").offsetTop+$("mast").offsetHeight+4
+  const top=mobile.matches?$("summary").offsetTop+Math.max($("summary").offsetHeight,$("mainStats").offsetHeight+118)+9:
+    $("mast").offsetTop+$("mast").offsetHeight+4
+  $("atlas").style.setProperty("--map-top",top+"px")
   const base=bottom-(mobile.matches?(h>800?109:93):13)
   sx=Math.min((w-side-(mobile.matches?18:35))/835,(base-top)/495)
   sy=Math.min((base-top)/661,sx*1.04)
@@ -183,6 +164,7 @@ function move(){
   area.style.cursor=zoom>1?"grab":"default"
   drawText()
   paintPoints()
+  if(rankedMetric)positionRanking()
 }
 function changeZoom(factor,x=w*.55,y=cy){
   const prev=zoom
@@ -206,18 +188,44 @@ function paintPoints(){
     const kind=stateOf(c)
     if(kind==="other")return ""
     const r=Math.max(2,size/(zoom*sx))
-    const y=kind==="join"?-7:0
-    return '<g transform="translate(0 '+y+')">'+(r>2||c==="MLT"?point(c,r,"dot "+kind):"")+point(c,Math.max(r,5.6/(zoom*sx)),"hit")+'</g>'
+    const y=showBorders&&kind==="join"?-7:0
+    const mark=c==="MLT"||r>2&&(showBorders||kind==="candidate")
+    return '<g transform="translate(0 '+y+')">'+(mark?point(c,r,"dot "+kind):"")+point(c,Math.max(r,5.6/(zoom*sx)),"hit")+'</g>'
   }).join("")
 }
+// In one compound SVG fill, opposite edges along shared arcs cancel out.
+// The individual shapes underneath retain their exterior strokes and hit areas.
+function paintMerged(){
+  const paths=[],gold=[]
+  if(!showBorders){
+    for(const c of snapshot.members.keys()){
+      if(inset.has(c))continue
+      const path=document.querySelector(outlineId(c)).getAttribute("d")
+      paths.push(path)
+      if(snapshot.joined.includes(c))gold.push(path)
+    }
+  }
+  $("bloc").setAttribute("d",paths.join(""))
+  $("accessions").setAttribute("d",gold.join(""))
+  $("allies").setAttribute("d",!showBorders&&region==="NATO"?
+    [...inset.values()].map(el=>el.getAttribute("d")).join(""):"")
+}
+$("borders").onclick=()=>{
+  clearTip()
+  showBorders=!showBorders
+  $("borders").setAttribute("aria-checked",showBorders)
+  $("atlas").classList.toggle("borderless",!showBorders)
+  paintMap()
+}
 function paintMap(){
-  const entering=snapshot.joined.filter(c=>!inset.has(c))
+  const entering=showBorders?snapshot.joined.filter(c=>!inset.has(c)):[]
   for(const el of lands){
     const c=el.dataset.code,kind=stateOf(c)
     if(c==="DDR")el.style.display=year>=1990?"none":""
     if(c==="DEU")el.setAttribute("href",outlineId(c))
     el.setAttribute("class","land "+kind)
   }
+  paintMerged()
   const shapes=kind=>entering.map(code=>shape(code,kind)).join("")
   const side=shapes("side")
   $("raised").innerHTML=entering.length?
@@ -251,8 +259,29 @@ function drawText(){
     placed.push(b)
     output+='<text class="'+kind+'" transform="translate('+x+' '+y+') scale('+1/k+' '+1/ky+') rotate('+angle+')" font-size="'+size+'">'+text+'</text>'
   }
+  if(!showBorders&&snapshot.members.size){
+    // Keep the label on member territory, even for the disconnected EFTA
+    // states and for NATO before West Germany joined.
+    let [x,y]=labels[year<1990?"WEST":"DEU"]
+    let angle=0,size=23*Math.sqrt(k)
+    if(region==="EFTA"){
+      [x,y]=labels.NOR
+      if(snapshot.members.has("SWE"))x=(x+labels.SWE[0])/2
+      else {angle=-40;size=19*k}
+    }else if(region==="NATO"&&stateOf("DEU")!=="member"){
+      [x,y]=labels.FRA
+    }else if(region==="Schengen"||region==="Euro"){
+      x=(x+labels.FRA[0])/2
+      y=(y+labels.FRA[1])/2
+      angle=-17
+      if(region==="Schengen")size=Math.min(size,28*k)
+    }
+    size=Math.round(Math.max(11,Math.min(32,size)))
+    add(region,x,y,angle,size,year===joinYear(regions[region])?"region founding":"region",.085)
+  }
   for(const code of [...big,...medium,...Object.keys(labels).filter(c=>!c.startsWith("sea")&&!big.includes(c)&&!medium.includes(c))]){
     if(code==="WEST"||code==="DDR"&&year>=1990)continue
+    if(!showBorders&&snapshot.members.has(code))continue
     const [x,y]=labels[code==="DEU"&&year<1990?"WEST":code]
     const kind=stateOf(code),primary=big.includes(code),second=medium.includes(code)
     if(k<(primary ? .77 : second ? .96 : 2.1))continue
@@ -287,13 +316,15 @@ function clearTip(){
 }
 function inspect(c,x,y,fix=false){
   if(!c||!names[c]||(!labels[c]&&!flags[c]))return clearTip()
-  if(c!==focused){
+  if(c!==focused||pinned!==fix){
     clearTip()
     focused=c
     tip.innerHTML='<div class="tipTitle">'+flag(c)+nameOf(c)+'</div><p>'+status(c)+'</p>'
-    const rise=stateOf(c)==="join"?-7:0
-    if(inset.has(c))inset.get(c).classList.add("focused")
-    else $("outline").innerHTML='<g transform="translate(0 '+rise+')">'+shape(c)+'</g>'
+    if(showBorders||!snapshot.members.has(c)||fix){
+      const rise=showBorders&&stateOf(c)==="join"?-7:0
+      if(inset.has(c))inset.get(c).classList.add("focused")
+      else $("outline").innerHTML='<g transform="translate(0 '+rise+')">'+shape(c)+'</g>'
+    }
   }
   pinned=fix
   tip.hidden=false
@@ -396,7 +427,10 @@ $("prev").onclick=()=>go(year-1)
 $("next").onclick=()=>go(year+1)
 $("play").onclick=play
 btns.forEach(b=>b.onclick=()=>{region=b.dataset.region;go(year)})
-scrub.onpointerdown=stop
+scrub.onpointerdown=()=>{stop();dragOrigin=currentView}
+for(const type of ["pointerup","pointercancel","blur"]){
+  window.addEventListener(type,()=>{dragOrigin=null})
+}
 scrub.oninput=()=>go(+scrub.value)
 scrub.onpointermove=e=>{
   const rect=ruler.getBoundingClientRect()
@@ -410,18 +444,19 @@ document.addEventListener("keydown",e=>{
   if(document.querySelector("dialog[open]")||e.altKey||e.ctrlKey||e.metaKey)return
   if(e.key==="ArrowLeft"||e.key==="ArrowRight"){
     e.preventDefault();go(year+(e.key==="ArrowLeft"?-1:1))
-  }else if(e.key==="Escape"){clearTip();stop()}
-  else if(e.key==="Home"||e.key==="End"){
+  }else if(e.key==="Escape"){clearTip();stop();closeRanking(true)}
+  else if((e.key==="Home"||e.key==="End")&&e.target!==$("rankRows")){
     e.preventDefault();go(e.key==="Home"?start:through)
-  }else if(e.key===" "&&e.target.tagName!=="BUTTON"){
+  }else if(e.key===" "&&e.target.tagName!=="BUTTON"&&e.target!==$("rankRows")){
     e.preventDefault();if(!e.repeat)play()
   }
 })
 document.addEventListener("visibilitychange",()=>{if(document.hidden)stop()})
+initComparisons()
 makeTicks()
 snapshot=readYear(regions[region],year)
 paintStory();fit();render()
 new ResizeObserver(()=>{clearTip();fit()}).observe($("atlas"))
-new ResizeObserver(()=>{if(mobile.matches)fit()}).observe($("mainStats"))
+new ResizeObserver(()=>{if(mobile.matches)fit()}).observe($("summary"))
 mobile.addEventListener("change",()=>{paintStory();fit()})
 requestAnimationFrame(()=>area.classList.add("ready"))
