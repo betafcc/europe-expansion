@@ -55,16 +55,23 @@ function countryFigures(code,id=region,t=year,set=snapshot){
 }
 function paintCountryFigures(code){
   const {figures,totals}=countryFigures(code)
+  const members=totals?[...snapshot.members.keys()].map(c=>countryFigures(c).figures):[]
   $("tipYear").textContent=year
-  $("tipShare").textContent=totals?"% of "+region:""
+  $("tipShare").textContent=totals?region+" share · Rank":""
   $("tipRows").innerHTML=Object.entries(figures).map(([id,{value,note}])=>{
-    const available=value!=null
+    const available=Number.isFinite(value)
     const amount=!available?"—":id==="land"?value.toLocaleString("en-US")+" km²":
       id==="personnel"?value.toLocaleString("en-US"):rankAmount(id,{value})
     const hint=available&&note?' <small>'+note+'</small>':""
-    const share=available&&totals?.[id]?percentText(value/totals[id]*100):"—"
-    return '<tr data-metric="'+id+'"><th scope="row">'+metrics[id]+hint+'</th><td>'+amount+'</td>'+
-      (totals?'<td class="tipPercent">'+share+'</td>':"")+'</tr>'
+    const row='<tr data-metric="'+id+'"><th scope="row">'+metrics[id]+hint+'</th><td>'+amount+'</td>'
+    if(!totals)return row+'</tr>'
+    const share=available&&totals[id]?percentText(value/totals[id]*100):"—"
+    // Count only larger raw values, so ties share a rank and missing data is excluded.
+    const values=members.map(member=>member[id].value).filter(Number.isFinite)
+    const rank=available?1+values.filter(n=>n>value).length:null
+    const label=rank?"Rank "+rank+" of "+values.length+" in "+region:"Rank unavailable"
+    return row+'<td class="tipPercent">'+share+'</td><td class="tipRank" aria-label="'+label+'">'+
+      (rank?"#"+rank:"—")+'</td></tr>'
   }).join("")
 }
 function showChange(el,id,n){
@@ -145,7 +152,6 @@ function paintTotals(){
   }
   $("totals").hidden=$("comparison").hidden=!row
   if(!row){closeRanking();return ""}
-  paintEntrants(row)
   const compare=previousView.row?"vs "+previousView.region+" "+previousView.year:""
   $("baseline").textContent=compare
   const notes=Object.fromEntries(Object.keys(metrics).map(id=>[id,observedNote(id,row,year)]))
@@ -207,6 +213,7 @@ function closeRanking(restore=false){
   bar.setAttribute("aria-expanded","false")
   bar.querySelector(".active")?.classList.remove("active")
   $("ranking").hidden=true
+  if(rankPinned)syncView()
   rankedMetric=null;rankPinned=false
   if(refocus)bar.focus({preventScroll:true})
 }
@@ -220,6 +227,7 @@ function openRanking(id,pin=false){
     drawRanking()
   }
   rankPinned=pin||rankPinned
+  if(pin)syncView()
 }
 function leaveRanking(){
   if(!rankPinned)rankTimer=setTimeout(()=>closeRanking(),170)
@@ -235,13 +243,11 @@ function markSegment(key){
 }
 function initComparisons(){
   const panel=$("ranking")
-  $("worldLens").onclick=()=>selectBars(false)
-  $("newLens").onclick=()=>selectBars(true)
   for(const id of Object.keys(metrics)){
     const metric=$(id)
     metric.insertAdjacentHTML("beforeend",'<dd class="change"></dd><dd class="distribution">'+
       '<button class="share" aria-expanded="false" aria-controls="ranking"><span class="stack"></span><b></b></button>'+
-      '<span class="unavailable" hidden></span><span class="cohort" role="img"><span class="stack"><i></i></span><b></b></span></dd>')
+      '<span class="unavailable" hidden></span></dd>')
     const bar=metric.querySelector("button")
     bar.onpointerover=e=>{
       if(e.pointerType==="mouse"&&!rankPinned)openRanking(id)
@@ -266,41 +272,7 @@ function initComparisons(){
   })
 }
 
-// Compare the joining countries with the whole group using the same
-// observation year for both, independently of navigation-based deltas.
-let newShares=false
-function entrantValues(set=snapshot,t=year){
-  const values=set.joined.map(c=>countryFigures(c,region,t,set).figures)
-  return Object.fromEntries(Object.keys(metrics).map(id=>{
-    const numbers=values.map(f=>f[id]?.value)
-    return [id,numbers.every(Number.isFinite)?numbers.reduce((a,b)=>a+b,0):null]
-  }))
-}
 function entrantPopulation(){
-  const v=entrantValues().pop
+  const v=snapshot.joined.reduce((sum,c)=>sum+countryFigures(c).figures.pop.value,0)
   return (v<1e6?compact(v):(v/1e6).toFixed(1)+"M")+" people"+(year>=2024?" (proj.)":"")
-}
-function selectBars(newMembers){
-  newShares=newMembers
-  if(newMembers)closeRanking()
-  $("summary").classList.toggle("newmode",newShares)
-  $("worldLens").setAttribute("aria-pressed",!newShares)
-  $("newLens").setAttribute("aria-pressed",newShares)
-}
-function paintEntrants(row){
-  const n=snapshot.joined.length,possible=n>0&&n<snapshot.members.size
-  $("worldLens").disabled=$("newLens").hidden=!possible
-  selectBars(possible&&newShares)
-  if(!possible)return
-  $("newLens").querySelector("span").textContent=n+(n===1?" new member":" new members")
-  $("newLens").setAttribute("aria-label","New members’ share of "+region+" totals")
-  const parts=entrantValues()
-  for(const id of Object.keys(metrics)){
-    const el=$(id).querySelector(".cohort"),available=row[id]&&parts[id]!=null
-    const share=available?100*parts[id]/row[id]:0
-    el.querySelector("i").style.width=share+"%"
-    el.querySelector("i").hidden=!share
-    el.querySelector("b").textContent=available?percentText(share):"—"
-    el.setAttribute("aria-label","New members’ share of "+region+" "+metrics[id]+", "+el.querySelector("b").textContent)
-  }
 }

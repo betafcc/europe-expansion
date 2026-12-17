@@ -33,6 +33,7 @@
           [countries]
           <path id="bloc" class="merged"/>
           <path id="accessions" class="merged"/>
+          <path id="common" class="merged"/>
         </g>
         [lakes]
         [relief]
@@ -47,7 +48,7 @@
   <div class="wash"></div>
   <header id="mast">
     <h1><img src="[emblem]" alt="" width="45" height="45">Europe expansion</h1>
-    <div id="picker" role="group" aria-label="Region">
+    <div id="picker" class="picker" role="group" aria-label="Region">
       <button aria-pressed="true" data-region="EU">EU</button>
       <button aria-pressed="false" data-region="Euro">Euro</button>
       <button aria-pressed="false" data-region="Schengen">Schengen</button>
@@ -66,6 +67,7 @@
       <div id="mainStats">
         <h2 id="regionName">European Union</h2>
         <div id="year">2004</div>
+        <div id="pairTitle" hidden></div>
         <div id="counts">
           <button id="members" class="stat"><i class="swatch blue"></i><span></span>[icon:chevron-right]</button>
           <button id="pending" class="stat"><i class="swatch pale"></i><span></span>[icon:chevron-right]</button>
@@ -73,10 +75,7 @@
         <svg id="northAmerica" viewBox="0 0 124 90" role="img" aria-label="Canada and the United States, founding NATO members" hidden>[inset]<path id="allies" class="merged"/></svg>
       </div>
       <div id="comparison">
-        <div id="lens">
-          <button id="worldLens" aria-pressed="true">[icon:globe]World share</button>
-          <button id="newLens" aria-pressed="false" hidden><i class="swatch yellow"></i><span></span></button>
-        </div><span id="baseline"></span>
+        <span>[icon:globe]World share</span><span id="baseline"></span>
       </div>
       <dl id="totals" aria-label="Combined member totals">
         <div id="pop"><dt>[icon:users-round]Population <small></small></dt><dd></dd></div>
@@ -85,16 +84,12 @@
         <div id="personnel" hidden><dt>[icon:shield]Personnel <small></small></dt><dd></dd></div>
       </dl>
       <section id="pair" aria-label="Compare memberships" hidden>
-        <div class="selects">
-          <span>vs</span>
-          <label><select id="against" aria-label="Comparison group"></select>[icon:chevron-down]</label>
-          <label><select id="when" aria-label="Comparison year"></select>[icon:chevron-down]</label>
-        </div>
-        <div id="overlap"></div>
+        <div id="overlap" aria-hidden="true"></div>
         <div id="key"></div>
         <table aria-label="Group totals" id="pairTotals"></table>
       </section>
     </div>
+    <div id="differences" hidden></div>
     <div id="event">
       <h3 id="joined"></h3>
       <div id="list"></div>
@@ -125,50 +120,31 @@
     <p id="rankFoot"></p>
   </aside>
   <section id="timeline" class="surface" aria-label="Timeline">
-    <div id="controls">
-      <button id="prev" title="Previous year (←)" aria-label="Previous year">[icon:chevron-left]</button>
-      <button id="play" title="Play timeline (Space)" aria-label="Play timeline">[icon:play][icon:pause]</button>
-      <button id="next" title="Next year (→)" aria-label="Next year">[icon:chevron-right]</button>
+    <div id="lane" class="lane">
+      <div class="transport">
+        <div id="controls" class="controls">
+          <button id="prev" class="prev" title="Previous year (←)" aria-label="Previous year">[icon:chevron-left]</button>
+          <button id="play" class="play" title="Play timeline (Space)" aria-label="Play timeline">[icon:play][icon:pause]</button>
+          <button id="next" class="next" title="Next year (→)" aria-label="Next year">[icon:chevron-right]</button>
+        </div>
+        <div class="divider"></div>
+        <div id="ruler" class="ruler">
+          <div id="trace" class="trace" aria-hidden="true"></div>
+          <div id="dateReadout" class="dateReadout" aria-hidden="true"></div>
+          <div id="track" class="track"></div>
+          <div id="ticks" class="ticks"></div>
+          <div id="cursor" class="cursor"><i></i></div>
+          <span id="preview" class="preview" hidden></span>
+          <input id="scrub" class="scrub" type="range" aria-label="Year" step="1" value="2004" min="1949" max="2026">
+        </div>
+      </div>
     </div>
-    <div class="divider"></div>
-    <div id="ruler">
-      <div id="trace" aria-hidden="true"></div>
-      <div id="dateReadout" aria-hidden="true"></div>
-      <div id="track"></div>
-      <div id="ticks"></div>
-      <div id="cursor"><i></i></div>
-      <span id="preview" hidden></span>
-      <input id="scrub" type="range" aria-label="Year" step="1" value="2004" min="1949" max="2026">
-    </div>
-    <div class="divider"></div>
-    <button id="present" title="Present and export" aria-label="Present and export">[icon:monitor-play]<span>Present</span></button>
+    <button id="linkYears" role="switch" aria-checked="true" aria-label="Link years" hidden>
+      [icon:link-2][icon:link-2-off]<span>Link years</span><i aria-hidden="true"></i>
+    </button>
   </section>
   <span id="announcement" class="sr" role="status" aria-live="polite"></span>
 </main>
-<dialog id="presentation" aria-label="Presentation">
-  <header>
-    <button id="back" class="close" aria-label="Back to map">[icon:arrow-left]<span>Back to map</span></button>
-    <div id="formats" role="group" aria-label="Image format">
-      <button id="wide" aria-pressed="true">[icon:rectangle-horizontal]Wide</button>
-      <button id="portrait" aria-pressed="false">[icon:rectangle-vertical]Portrait</button>
-    </div>
-    <button id="copyLink" aria-label="Copy view link">[icon:link-2]<span>Copy link</span></button>
-    <button id="saveImage" aria-label="Download PNG">[icon:image-down]<span>PNG</span></button>
-    <button id="saveFilm" aria-label="Export animated timeline">[icon:film]<span>Video</span></button>
-  </header>
-  <div id="stage"></div>
-  <div id="screenControls">
-    <button id="restart" title="Play from the beginning" aria-label="Play from the beginning">[icon:rotate-ccw]</button>
-    <button id="rewind" aria-label="Previous milestone">[icon:skip-back]</button>
-    <button id="screenPlay" aria-label="Play presentation">[icon:play][icon:pause]</button>
-    <button id="advance" aria-label="Next milestone">[icon:skip-forward]</button>
-    <output id="screenYear" for="seek"></output>
-    <input id="seek" type="range" aria-label="Presentation year">
-    <button id="fullscreen" aria-label="Toggle fullscreen">[icon:maximize]</button>
-  </div>
-  <div id="exportStatus" role="status" hidden><span></span><button id="cancelExport">Cancel</button></div>
-</dialog>
-<div id="toast" role="status" hidden></div>
 <dialog id="about">[about]</dialog>
 <dialog id="roster">
   <header><h2></h2><button class="close" aria-label="Close">[icon:x]</button></header>

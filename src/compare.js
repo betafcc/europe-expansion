@@ -1,7 +1,7 @@
-let comparing=false,against="Schengen",fixedYear=0,pair
-const pairKinds=["both","primary","secondary"]
+let comparing=false,against="Schengen",secondYear=0,pair
+const pairKinds=["primary","both","secondary"]
 function makePair(snapshot,year){
-  const t=fixedYear||year,right=readYear(regions[against],t)
+  const t=secondYear||year,right=readYear(regions[against],t)
   const a=[...snapshot.members.keys()],b=[...right.members.keys()]
   const captions=region===against?[year,t]:[region,against]
   return {
@@ -23,56 +23,69 @@ function pairStatus(c){
   if(c==="DDR"&&year!==pair.year&&Math.max(year,pair.year)>=1990)return "Part of Germany from 1990"
   return pairState(c)==="both"?"In both":pair[pairState(c)+"Text"]||"Outside both"
 }
-function selectRegion(id){
-  if(comparing&&!fixedYear&&id===against)against=region
-  region=id
-  go(year)
+function selectRegion(id,side){
+  stop()
+  selectSide(side)
+  if(side)against=id
+  else region=id
+  if(comparing&&region===against&&!secondYear){
+    // Choosing the same group implies a comparison over time. Step the
+    // newly selected side back, keeping the other side exactly as it was.
+    const previous=year===start?start+1:year-1
+    secondYear=side?previous:year
+    if(!side)year=previous
+  }
+  render()
 }
 function setMode(){
   $("atlas").classList.toggle("comparing",comparing)
   $("compare").setAttribute("aria-pressed",comparing)
-  $("compare").setAttribute("aria-label",comparing?"Return to Explore":"Compare memberships")
-  $("compare").title=comparing?"Return to Explore":"Compare memberships"
-  $("compare").querySelector("span").textContent=comparing?"Explore":"Compare"
-  $("pair").hidden=!comparing
-  $("borders").hidden=comparing
-  $("counts").hidden=comparing
-  $("atlas").classList.toggle("borderless",!showBorders&&!comparing)
+  $("picker").setAttribute("aria-label",comparing?"First group":"Region")
+  $("pair").hidden=$("pairTitle").hidden=$("differences").hidden=!comparing
+  $("linkYears").hidden=$("laneB").hidden=!comparing
+  $("counts").hidden=$("event").hidden=$("regionName").hidden=$("year").hidden=comparing
+  $("atlas").classList.toggle("borderless",!showBorders)
   $("borders").setAttribute("aria-checked",showBorders)
   if(comparing){
-    if(region===against&&!fixedYear)against=region==="EU"?"Schengen":"EU"
+    $("lane").prepend($("picker"))
     $("totals").hidden=$("comparison").hidden=true
+    $("story").classList.remove("busy","long")
+  }else{
+    $("mast").querySelector("h1").after($("picker"))
   }
+  selectSide(0)
   clearTip();closeRanking()
+}
+function pairRoster(kind){
+  if(!kind)return
+  const dialog=$("roster")
+  dialog.querySelector("h2").textContent=pair[kind+"Text"]+" · "+pair[kind].length
+  dialog.querySelector(".copy").innerHTML=pair[kind].map(c=>
+    '<button data-code="'+c+'" class="rosterItem">'+flag(c)+nameOf(c)+'</button>').join("")
+  showDialog(dialog)
 }
 function initPair(){
   $("history").onclick=openHistory
-  $("against").innerHTML=Object.keys(regions).map(id=>'<option>'+id+'</option>').join("")
-  $("when").innerHTML='<option value="0">Same year</option>'+dateList.slice().reverse().map(t=>'<option>'+t+'</option>').join("")
   $("compare").onclick=()=>{
     stop()
     comparing=!comparing
+    if(comparing&&region===against&&!secondYear)against=region==="EU"?"Schengen":"EU"
     setMode()
     render();fit()
   }
-  $("against").onchange=()=>{
-    against=$("against").value
-    if(against===region&&!fixedYear)fixedYear=year===start?start+1:year-1
-    go(year)
+  $("linkYears").onclick=()=>{
+    stop()
+    if(secondYear){
+      year=sideYear(activeSide)
+      secondYear=0
+    }else secondYear=year
+    render();fit()
   }
-  $("when").onchange=()=>{
-    fixedYear=+$("when").value
-    if(!fixedYear&&region===against)against=region==="EU"?"Schengen":"EU"
-    go(year)
-  }
-  $("key").onclick=e=>{
-    const kind=e.target.closest("button")?.dataset.kind
-    if(!kind)return
-    const dialog=$("roster")
-    dialog.querySelector("h2").textContent=pair[kind+"Text"]+" · "+pair[kind].length
-    dialog.querySelector(".copy").innerHTML=pair[kind].map(c=>
-      '<button data-code="'+c+'" class="rosterItem">'+flag(c)+nameOf(c)+'</button>').join("")
-    showDialog(dialog)
+  $("key").onclick=e=>pairRoster(e.target.closest("button")?.dataset.kind)
+  $("differences").onclick=e=>{
+    const button=e.target.closest("button")
+    if(button?.dataset.code)locate(button.dataset.code)
+    else pairRoster(button?.dataset.kind)
   }
 }
 function observedNote(id,row,t){
@@ -98,40 +111,70 @@ function comparisonTable(code){
   })
   const titles={...(code?{}:{members:"Members"}),pop:"Population",gdp:"Real GDP",land:"Land km²"}
   if(region==="NATO"&&against==="NATO")titles.personnel="Personnel"
-  const header='<tr><th></th>'+cols.map(c=>'<th scope="col">'+c.head+'</th>').join("")+'</tr>'
+  const header='<tr><th></th>'+cols.map((c,i)=>'<th scope="col" class="'+(i?"secondary":"primary")+'">'+(secondYear?c.head:sides[i][0])+'</th>').join("")+'</tr>'
   return header+Object.entries(titles).map(([m,title])=>'<tr><th scope="row">'+title+'</th>'+
     cols.map(c=>'<td>'+c.get(m)+'</td>').join("")+'</tr>').join("")
 }
 function paintPair(){
-  $("against").value=against
-  $("when").value=fixedYear
-  $("when").options[0].disabled=region===against
+  $("linkYears").setAttribute("aria-checked",!secondYear)
+  $("linkYears").title=secondYear?"Use the selected year for both timelines":"Set each year independently"
+  $("atlas").classList.toggle("independent",!!secondYear)
+  const label=(id,kind,t)=>'<span class="'+kind+'"><i class="swatch '+kind+'"></i>'+id+'</span>'+(secondYear?'<strong>'+t+'</strong>':'')
+  $("pairTitle").innerHTML='<div>'+label(region,"primary",year)+'</div><div>'+label(against,"secondary",pair.year)+'</div>'+
+    (secondYear?'':'<strong>'+year+'</strong>')
   $("pairTotals").innerHTML=comparisonTable()
   const total=pair.both.length+pair.primary.length+pair.secondary.length
   $("overlap").innerHTML=pairKinds.map(k=>'<i class="'+k+'" style="width:'+100*pair[k].length/(total||1)+'%"></i>').join("")
   $("key").innerHTML=pairKinds.map(k=>'<button data-kind="'+k+'" '+(pair[k].length?'':'disabled')+'><i class="swatch '+k+'"></i><b>'+
     pair[k].length+'</b>'+pair[k+"Text"]+'</button>').join("")
-  const unique=[...pair.primary,...pair.secondary]
-  const n=unique.length
-  $("joined").textContent=!total?"Neither group has members yet":!n?"Identical membership":
-    n+(n===1?" country":" countries")+" in just one group"
-  $("list").classList.toggle("many",n>2)
-  $("list").innerHTML=unique.slice(0,10).map(c=>'<button data-code="'+c+'" aria-label="Locate '+nameOf(c)+'">'+flag(c)+
-    '<span class="countryName">'+nameOf(c)+'</span></button>').join("")+(n>10?'<small>+'+(n-10)+'</small>':"")
-  $("jump").hidden=true
-  $("note").classList.remove("exitNote")
-  $("note").textContent=""
-  $("story").classList.toggle("busy",n>6)
-  $("story").classList.remove("long")
+  const different=pair.primary.length+pair.secondary.length
+  const columns=pair.primary.length&&pair.secondary.length?1:2
+  const space=$("timeline").offsetTop-$("summary").getBoundingClientRect().bottom
+  const rowHeight=parseFloat(getComputedStyle($("differences")).getPropertyValue("--row"))
+  const rows=Math.max(2,Math.min(8,Math.floor((space-68)/rowHeight)))
+  const column=key=>{
+    const countries=pair[key]
+    if(!countries.length)return ""
+    const capacity=mobile.matches?(innerWidth<375?3:4)*columns:rows*columns
+    const max=countries.length>capacity?capacity-1:capacity
+    const buttons=countries.slice(0,max).map(c=>'<button data-code="'+c+'" aria-label="Locate '+nameOf(c)+'">'+flag(c)+
+      '<span>'+nameOf(c)+'</span></button>').join("")
+    const more=countries.length>max?'<button data-kind="'+key+'" class="more" aria-label="Show all '+pair[key+"Text"]+' countries">+'+(countries.length-max)+' more</button>':""
+    return '<div class="'+key+'"><h3>'+pair[key+"Text"]+'</h3>'+buttons+more+'</div>'
+  }
+  $("differences").innerHTML=different?column("primary")+column("secondary"):
+    '<p>'+(total?"Identical membership":"Neither group has members yet")+'</p>'
   const text=region+" "+year+" vs "+against+" "+pair.year+". "+pairKinds.map(k=>pair[k].length+" "+pair[k+"Text"].toLowerCase()).join(", ")
   area.setAttribute("aria-label",text)
   $("announcement").textContent=text
 }
 function paintPairTip(code){
   if(code==="DEU"&&splitMap()&&Math.max(year,pair.year)>=1990)$("tipTitle").innerHTML=flag(code)+"Germany"
-  $("tipYear").textContent=year
+  $("tipYear").textContent=secondYear?year+" / "+pair.year:year
   $("tipShare").textContent=code==="DEU"&&splitMap()&&Math.max(year,pair.year)>=1990?"West until 1990":""
-  $("tipRows").innerHTML=comparisonTable(code)
+  if(secondYear&&year!==pair.year){
+    $("tipRows").innerHTML=comparisonTable(code)
+    return
+  }
+  // With linked years, show the value once and the member's share on each side.
+  const a=countryFigures(code),b=countryFigures(code,against,pair.year,pair.right)
+  const figures=a.totals?{...b.figures,...a.figures}:{...a.figures,...b.figures}
+  const share=(set,id)=>set?.totals?.[id]&&set.figures[id]?.value!=null?percentText(set.figures[id].value/set.totals[id]*100):"—"
+  const row=(id,f,left,right)=>{
+    const value=f.value==null?"—":rankAmount(id,f)+(id==="land"?" km²":"")
+    return '<tr><th scope="row">'+metrics[id]+(f.note&&f.value!=null?' <small>'+f.note+'</small>':'')+'</th><td>'+value+'</td>'+
+      '<td class="primary">'+share(left,id)+'</td><td class="secondary">'+share(right,id)+'</td></tr>'
+  }
+  $("tipRows").innerHTML='<tr><th colspan="2"></th><th class="primary" scope="col">% '+region+'</th><th class="secondary" scope="col">% '+against+'</th></tr>'+
+    Object.entries(figures).map(([id,f])=>{
+      // Some groups have complete GDP totals through a different year.
+      // Keep each percentage next to the figure used for its denominator.
+      if(id==="gdp"&&a.totals&&b.totals&&a.totals.gdpYear!==b.totals.gdpYear){
+        const observed=set=>({...set.figures.gdp,note:set.totals.gdpYear||year})
+        return row(id,observed(a),a,null)+row(id,observed(b),null,b)
+      }
+      return row(id,f,a,b)
+    }).join("")
 }
 function paintHistory(code,fix){
   const list=$("history")

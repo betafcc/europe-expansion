@@ -8,14 +8,13 @@ let region="EU",year=2004,playing=0,snapshot,focused=null,pinned=false,showBorde
 const lands=[...document.querySelectorAll(".land")]
 const landByCode=new Map(lands.map(el=>[el.dataset.code,el]))
 const inset=new Map([...$("northAmerica").querySelectorAll(".land")].map(el=>[el.dataset.code,el]))
-const btns=[...$("picker").children]
-const area=$("map"), tip=$("tip"), ruler=$("ruler"), scrub=$("scrub")
+const area=$("map"), tip=$("tip")
 const dateList=Array.from({length:through-start+1},(_,i)=>start+i)
 const percent=y=>(y-start)*100/(through-start)+"%"
 const words=s=>s?s.split(" "):[]
 const joinYear=r=>Number(Object.keys(r.joins)[0])
 const stateOf=code=>comparing?pairState(code):snapshot.joined.includes(code)?"join":snapshot.members.has(code)?"member":snapshot.pending.has(code)?"candidate":"other"
-const splitMap=()=>year<1990||comparing&&(fixedYear||year)<1990
+const splitMap=()=>year<1990||comparing&&(secondYear||year)<1990
 const lookup=code=>!splitMap()&&code==="DDR"?"DEU":code
 const nameOf=code=>code==="DEU"&&splitMap()?"West Germany":names[code]
 const flag=code=>flags[code]?'<span class="flag"><img draggable="false" alt="" src="'+flags[code]+'"></span>':""
@@ -116,7 +115,6 @@ document.querySelectorAll("dialog").forEach(d=>{
       const b=d.getBoundingClientRect()
       if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)d.close()
     }
-    if(d.id==="presentation")return
     const code=e.target.closest("[data-code]")?.dataset.code
     if(code){d.close();locate(code)}
   }
@@ -132,10 +130,10 @@ function fit(){
   w=area.clientWidth;h=area.clientHeight
   const bottom=$("timeline").offsetTop
   const side=mobile.matches?0:$("story").getBoundingClientRect().right
-  const top=mobile.matches?$("summary").offsetTop+Math.max($("summary").offsetHeight,$("mainStats").offsetHeight+118)+9:
+  const top=mobile.matches?$("summary").offsetTop+Math.max($("summary").offsetHeight,comparing?0:$("mainStats").offsetHeight+118)+9:
     $("mast").offsetTop+$("mast").offsetHeight+4
   $("atlas").style.setProperty("--map-top",top+"px")
-  const base=bottom-(mobile.matches?(h>800?109:93):13)
+  const base=bottom-(mobile.matches?(comparing?70:h>800?109:93):13)
   sx=Math.min((w-side-(mobile.matches?18:35))/835,(base-top)/495)
   sy=Math.min((base-top)/661,sx*1.04)
   cx=(w+side)/2-(mobile.matches?69:68)*sx
@@ -154,6 +152,7 @@ function move(){
   paintPoints()
   if(rankedMetric)positionRanking()
   if(pinned)showCountry(focused,true)
+  syncView()
 }
 function changeZoom(factor,x=w*.55,y=cy){
   const prev=zoom
@@ -179,15 +178,21 @@ function paintPoints(){
     if(kind==="other")return ""
     const r=Math.max(2,size/(zoom*sx))
     const y=showBorders&&kind==="join"?-7:0
-    const mark=c==="MLT"||r>2&&(showBorders||comparing||kind==="candidate")
+    const mark=c==="MLT"||r>2&&(showBorders||kind==="candidate")
     return '<g transform="translate(0 '+y+')">'+(mark?point(c,r,"dot "+kind):"")+point(c,Math.max(r,5.6/(zoom*sx)),"hit")+'</g>'
   }).join("")
 }
 // In one compound SVG fill, opposite edges along shared arcs cancel out.
 // The individual shapes underneath retain their exterior strokes and hit areas.
 function paintMerged(){
-  const paths=[],gold=[]
-  if(!showBorders&&!comparing){
+  const paths=[],gold=[],common=[]
+  if(!showBorders&&comparing){
+    for(const el of $("earth").querySelectorAll(".primary,.secondary,.both")){
+      const c=el.dataset.code
+      const parts=el.classList.contains("primary")?paths:el.classList.contains("secondary")?gold:common
+      parts.push(document.querySelector(outlineId(c)).getAttribute("d"))
+    }
+  }else if(!showBorders){
     for(const c of snapshot.members.keys()){
       if(inset.has(c))continue
       const path=document.querySelector(outlineId(c)).getAttribute("d")
@@ -197,7 +202,8 @@ function paintMerged(){
   }
   $("bloc").setAttribute("d",paths.join(""))
   $("accessions").setAttribute("d",gold.join(""))
-  $("allies").setAttribute("d",!showBorders&&!comparing&&region==="NATO"?
+  $("common").setAttribute("d",common.join(""))
+  $("allies").setAttribute("d",!showBorders&&(region==="NATO"||comparing&&against==="NATO")?
     [...inset.values()].map(el=>el.getAttribute("d")).join(""):"")
 }
 $("borders").onclick=()=>{
@@ -205,7 +211,7 @@ $("borders").onclick=()=>{
   showBorders=!showBorders
   $("borders").setAttribute("aria-checked",showBorders)
   $("atlas").classList.toggle("borderless",!showBorders)
-  paintMap()
+  paintMap();syncView()
 }
 function paintMap(){
   const raised=$("raised")
@@ -292,7 +298,7 @@ function drawText(){
   }
   for(const code of [...big,...medium,...Object.keys(labels).filter(c=>!c.startsWith("sea")&&!big.includes(c)&&!medium.includes(c))]){
     if(code==="WEST"||code==="DDR"&&!splitMap())continue
-    if(!showBorders&&!comparing&&snapshot.members.has(code))continue
+    if(!showBorders&&(comparing?stateOf(code)!=="other":snapshot.members.has(code)))continue
     const [x,y]=labels[code==="DEU"&&splitMap()?"WEST":code]
     const kind=stateOf(code),primary=big.includes(code),second=medium.includes(code)
     if(k<(primary ? .77 : second ? .96 : 2.1))continue
@@ -309,7 +315,7 @@ function drawText(){
     const labelShift=code==="MLT"?16/ky:0
     add(title,x,y-(kind==="join"?7:0)+labelShift,rotation,size,kind)
   }
-  if((showBorders||comparing)&&zoom<1.6)output=callouts(named,placed,k,ky)+output
+  if(showBorders&&zoom<1.6)output=callouts(named,placed,k,ky)+output
   for(const [key,[text,deg,size]] of Object.entries(seas)){
     if(k<(key==="seaAtlantic" ? .88 : key==="seaBaltic"||key==="seaMediterranean" ? 1.6 : 1))continue
     if(key==="seaAtlantic"&&!mobile.matches&&cx+panX+labels[key][0]*k-65<$("story").getBoundingClientRect().right)continue
@@ -323,6 +329,7 @@ function drawText(){
 }
 
 function clearTip(){
+  if(pinned)syncView()
   inset.get(focused)?.classList.remove("focused")
   tip.hidden=true;focused=null;pinned=false;$("outline").innerHTML=""
 }
@@ -372,6 +379,7 @@ function inspect(c,x,y,fix=false){
     }
   }
   pinned=fix
+  if(fix)syncView()
   tip.hidden=false
   positionTip(x,y)
 }
@@ -444,70 +452,37 @@ function render(){
   pair=comparing?makePair(snapshot,year):null
   const code=lookup(focused),keep=pinned
   clearTip()
-  btns.forEach(b=>b.setAttribute("aria-pressed",b.dataset.region===region))
-  paintStory();paintRuler();paintMap()
+  paintStory();paintRuler();paintMap();syncView()
   if(code&&(!inset.has(code)||!$("northAmerica").hasAttribute("hidden")))showCountry(code,keep)
 }
-function go(value,manual=true){
-  if(manual)stop()
-  year=Math.max(start,Math.min(through,value))
-  render()
-  if(year===through)stop()
-}
-function stop(){
-  clearTimeout(playing);playing=0
-  $("play").classList.remove("playing")
-  $("play").setAttribute("aria-label","Play timeline")
-  $("play").title="Play timeline (Space)"
-}
-function playDelay(){
-  return eventYear(year)?1950:regions[region].notes?.[year]?1450:year<joinYear(regions[region])?120:360
-}
-function play(){
-  if(playing)return stop()
-  if(year===through)go(comparing&&!fixedYear?Math.min(joinYear(regions[region]),joinYear(regions[against])):joinYear(regions[region]))
-  else if(!pinned)clearTip()
-  $("play").classList.add("playing")
-  $("play").setAttribute("aria-label","Pause timeline")
-  $("play").title="Pause timeline (Space)"
-  function step(){
-    go(year+1,false)
-    if(year<through)playing=setTimeout(step,playDelay())
-  }
-  playing=setTimeout(step,Math.max(650,playDelay()))
-}
-$("prev").onclick=()=>go(year-1)
-$("next").onclick=()=>go(year+1)
-$("play").onclick=play
-btns.forEach(b=>b.onclick=()=>selectRegion(b.dataset.region))
-scrub.onpointerdown=()=>{stop();dragOrigin=currentView}
-for(const type of ["pointerup","pointercancel","blur"]){
-  window.addEventListener(type,()=>{dragOrigin=null})
-}
-scrub.oninput=()=>go(+scrub.value)
-scrub.onpointermove=timelineHover
-scrub.onpointerleave=()=>$("preview").hidden=true
 document.addEventListener("keydown",e=>{
-  if(document.querySelector("dialog[open]")||e.target.tagName==="SELECT"||e.altKey||e.ctrlKey||e.metaKey)return
+  if(document.querySelector("dialog[open]")||e.altKey||e.ctrlKey||e.metaKey)return
   if(e.key==="ArrowLeft"||e.key==="ArrowRight"){
     const d=e.key==="ArrowLeft"?-1:1
-    e.preventDefault();go(e.shiftKey?milestone(d):year+d)
+    e.preventDefault();go(e.shiftKey?milestone(d,activeSide):sideYear(activeSide)+d,true,activeSide)
   }else if(e.key==="Escape"){clearTip();stop();closeRanking(true)}
   else if((e.key==="Home"||e.key==="End")&&e.target!==$("rankRows")){
-    e.preventDefault();go(e.key==="Home"?start:through)
+    e.preventDefault();go(e.key==="Home"?start:through,true,activeSide)
   }else if(e.key===" "&&e.target.tagName!=="BUTTON"&&e.target!==$("rankRows")){
-    e.preventDefault();if(!e.repeat)play()
+    e.preventDefault();if(!e.repeat)play(activeSide)
   }
 })
 document.addEventListener("visibilitychange",()=>{if(document.hidden)stop()})
+const measure=document.createElement("canvas").getContext("2d")
+function textWidth(s,size,weight){
+  measure.font=weight+" "+size+"px Inter, Arial, sans-serif"
+  return measure.measureText(s).width
+}
 initComparisons()
+initTimelines()
 initPair()
-initPresent()
 positionActions()
-makeTicks()
 restoreView()
-render();fit()
-new ResizeObserver(()=>{clearTip();fit()}).observe($("atlas"))
+new ResizeObserver(()=>{
+  if(!pinned)clearTip()
+  if(comparing)paintPair()
+  fit()
+}).observe($("atlas"))
 new ResizeObserver(()=>{if(mobile.matches)fit()}).observe($("summary"))
 mobile.addEventListener("change",()=>{positionActions();paintStory();fit()})
 requestAnimationFrame(()=>area.classList.add("ready"))
@@ -521,7 +496,7 @@ function callouts(named,placed,k,ky){
   const x0=cx+panX,y0=cy+panY
   const minX=(mobile.matches?0:$("story").getBoundingClientRect().right)-x0+margin
   const minY=(mobile.matches?$("summary").getBoundingClientRect().bottom:$("mast").getBoundingClientRect().bottom)-y0+margin
-  const maxY=(mobile.matches?$("event").getBoundingClientRect().top:$("timeline").offsetTop)-y0-margin
+  const maxY=(mobile.matches?$(comparing?"differences":"event").getBoundingClientRect().top:$("timeline").offsetTop)-y0-margin
   const tools=$("tools").getBoundingClientRect()
   const priority=["POL","GBR","FIN","SWE","ESP","GRC","CYP","MLT","SVN","LIE","CHE"]
   let output="",count=0
