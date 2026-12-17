@@ -19,7 +19,7 @@ button:not(:disabled):active{transform:scale(.97)}
 .sr{position:absolute;height:1px;width:1px;overflow:hidden;clip-path:inset(100%)}
 #atlas{position:relative;isolation:isolate;width:100%;height:100vh;height:100dvh;min-height:570px;overflow:hidden;user-select:none;-webkit-user-select:none}
 #canvas,.wash,#map{position:absolute;inset:0;width:100%;height:100%}
-#canvas{background:radial-gradient(ellipse at 42% 60%,#d1e4f2,#e3eff7);touch-action:none}
+#canvas{background:radial-gradient(ellipse at 42% 60%,#c7e0f0,#e4f1f9);touch-action:none}
 .wash{background:radial-gradient(ellipse 32vw 220px at 9% 0%,#eff6fb 22%,#eff6fbca 55%,transparent),linear-gradient(90deg,rgba(239,246,251,.97) 0%,rgba(237,245,251,.9) 12%,rgba(237,245,251,.62) 20%,rgba(237,245,251,0) 33%);pointer-events:none}
 #map{display:block;touch-action:none;font-family:Inter,Arial,sans-serif}
 .grid{fill:none;stroke:#ffffff;stroke-width:.78;opacity:.63;vector-effect:non-scaling-stroke}
@@ -34,7 +34,7 @@ button:not(:disabled):active{transform:scale(.97)}
 #accessions{fill:url(#gold)}
 .borderless .land.join{fill:var(--new)}
 .lake{fill:var(--water);stroke:#dbeaf3;stroke-width:.45;pointer-events:none}
-.relief{mix-blend-mode:multiply;pointer-events:none;opacity:.27}
+.relief{mix-blend-mode:multiply;pointer-events:none;opacity:.33}
 #raised{cursor:help}
 .top{fill:url(#gold);stroke:#fff6ce;stroke-width:1}
 .side{fill:#ce9017;stroke:#ce9017;stroke-width:.82}
@@ -108,8 +108,8 @@ h1 img{border-radius:50%;width:1.38em;height:1.38em;box-shadow:0 1px 3px #12459d
 #totals .loss{color:#b53243}
 .change span{font-weight:500}
 .distribution{grid-column:1/-1;width:100%}
-.share{display:flex;gap:9px;width:100%;height:22px;border-radius:4px;padding-top:2px;letter-spacing:0;font-size:12px;color:#1f51c6}
-.share b{min-width:3.5em;text-align:right;font-weight:650}
+:is(.share,.cohort){display:flex;gap:9px;width:100%;height:22px;border-radius:4px;padding-top:2px;letter-spacing:0;font-size:12px;color:#1f51c6}
+:is(.share,.cohort) b{min-width:3.5em;text-align:right;font-weight:650}
 .stack{display:flex;flex-direction:row-reverse;align-items:stretch;width:100%;height:9px;border-radius:3px;overflow:hidden;background:#d3dfea}
 .stack i{flex:none;box-shadow:inset 1px 0 #f1f7fc;position:relative}
 .stack .rest{flex:auto;background:#d3dfea;box-shadow:none}
@@ -162,7 +162,7 @@ h1 img{border-radius:50%;width:1.38em;height:1.38em;box-shadow:0 1px 3px #12459d
 #play:not(.playing) .lucide-pause,#play.playing .lucide-play{display:none}
 .divider{width:1px;height:48%;background:#dce2e9}
 #ruler{position:relative;flex:auto;height:82px;--progress:67.65%;--line:37px;margin-left:12px}
-#track,#ticks,.tick,#cursor,#scrub,#preview,#cursor b,#cursor i{position:absolute}
+#track,#ticks,.tick,#cursor,#scrub,#preview,#cursor i{position:absolute}
 #track{height:3px;top:var(--line);left:0;right:0;border-radius:3px;background:linear-gradient(to right,var(--action) var(--progress),#cbd4df var(--progress))}
 #ticks{inset:0}
 .tick{top:calc(var(--line) + 6px);height:9px;width:1.2px;transform:translateX(-50%);border-radius:2px;background:#b1bfce}
@@ -170,12 +170,10 @@ h1 img{border-radius:50%;width:1.38em;height:1.38em;box-shadow:0 1px 3px #12459d
 .tick.decade{height:17px;width:2px;background:#627289}
 .tick.decade.past{background:#385389}
 .tick span{position:absolute;top:23px;transform:translateX(-50%);left:50%;font-size:13px;letter-spacing:-.015em;color:#52637d;font-weight:550}
-.tick.entry:after{content:"";position:absolute;top:-18px;left:50%;transform:translateX(-50%);background:#f9bd30;height:7px;width:7px;border-radius:50%}
+
 #cursor{top:0;left:var(--progress);height:100%}
-#cursor b,#preview{top:0;transform:translateX(-50%);border-radius:8px;background:var(--action);color:white;padding:5px 10px;font-size:14px;line-height:17px;font-weight:650;font-variant-numeric:tabular-nums}
-#cursor b:after{content:"";position:absolute;left:50%;transform:translateX(-50%) rotate(45deg);bottom:-3px;border-radius:1px;background:var(--action);width:7px;height:7px}
 #cursor i{width:17px;height:17px;border-radius:50%;background:var(--action);border:3px solid white;box-shadow:0 0 0 1px #2456ce33,0 1px 4px #14398144;left:-8.5px;top:calc(var(--line) - 7px)}
-#preview{background:#192d4a}
+
 #scrub{appearance:none;-webkit-appearance:none;inset:0 -10px;width:calc(100% + 20px);height:100%;margin:0;background:transparent;cursor:pointer;touch-action:none;opacity:0}
 #ruler:has(#scrub:focus-visible){outline:2px solid #4474dc;outline-offset:6px;border-radius:6px}
 #scrub::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:20px;height:24px;border:none}
@@ -284,7 +282,7 @@ a{color:#1b50c6;text-underline-offset:2px}
     #counts{gap:2px}
     #comparison{margin-top:10px;padding-top:9px;font-size:11px}
     #totals{gap:5px;margin-top:7px}
-    .share{height:19px;font-size:11px}
+    :is(.share,.cohort){height:19px;font-size:11px}
     .stack{height:8px}
     #event{margin-top:10px;padding-top:10px}
     #list button{min-height:22px}
@@ -295,7 +293,7 @@ a{color:#1b50c6;text-underline-offset:2px}
     #story{top:85px}
     #comparison{margin-top:8px;padding-top:7px}
     #totals{gap:3px;margin-top:5px}
-    .share{height:17px}
+    :is(.share,.cohort){height:17px}
     .stack{height:7px}
     #totals dt{font-size:13px}
     #totals dd{font-size:14px}
@@ -365,8 +363,8 @@ a{color:#1b50c6;text-underline-offset:2px}
   #totals dd{font-size:clamp(14px,3.8vw,19px)}
   #totals small{font-size:10px;margin:0}
   #totals .change{font-size:clamp(11px,2.7vw,13px);min-height:14px;line-height:14px}
-  .share{flex-direction:column;gap:3px;height:30px;font-size:11px;justify-content:center}
-  .share b{text-align:center}
+  :is(.share,.cohort){flex-direction:column;gap:3px;height:30px;font-size:11px;justify-content:center}
+  :is(.share,.cohort) b{text-align:center}
   .stack{height:7px}
   .unavailable{font-size:10px;line-height:1.2;white-space:normal;text-align:center;padding-top:3px}
   #rankRows{max-height:235px}
@@ -399,8 +397,6 @@ a{color:#1b50c6;text-underline-offset:2px}
   .tick{width:1px;height:6px}
   .tick.decade{height:11px;width:2px}
   .tick span{font-size:11px;top:15px}
-  .tick.entry:after{width:5px;height:5px;top:-13px}
-  #cursor b,#preview{font-size:12px;line-height:15px;padding:3px 7px;border-radius:6px}
   #cursor i{height:13px;width:13px;left:-6.5px;top:calc(var(--line) - 5px);border-width:2px}
 }
 @media(max-width:520px){

@@ -28,27 +28,27 @@ function rankAmount(id,e){
 }
 // Members use the exact observation years and series behind the sidebar.
 // In particular, NATO and Correlates of War define personnel differently.
-function countryFigures(code){
+function countryFigures(code,id=region,t=year,set=snapshot){
   const world=data.world
-  const totals=snapshot.members.has(code)?data.totals[region][year]:null
+  const totals=set.members.has(code)?data.totals[id][t]:null
   const iso=code==="KOS"?"OWID_KOS":code
   const gdpCode=code==="KOS"?"XKX":code
-  const gdpYear=totals?.gdpYear??Math.min(year,2025)
+  const gdpYear=totals?.gdpYear??Math.min(t,2025)
   const output=world.gdp[gdpYear]||world.earlyGDP[gdpYear]
   const figures={
-    pop:{value:code==="DEU"&&year===1949?null:world.pop[year][iso],note:year>=2024?"proj.":""},
-    gdp:{value:output?.[gdpCode],note:gdpYear<year?gdpYear:year<1960?"est.":""},
-    land:{value:world.land[year<1990?"split":"united"][code]}
+    pop:{value:code==="DEU"&&t===1949?null:world.pop[t][iso],note:t>=2024?"proj.":""},
+    gdp:{value:output?.[gdpCode],note:gdpYear<t?gdpYear:t<1960?"est.":""},
+    land:{value:world.land[t<1990?"split":"united"][code]}
   }
-  if(region==="NATO"){
-    const observed=totals?.personnelYear??year
+  if(id==="NATO"){
+    const observed=totals?.personnelYear??t
     const ally=totals&&observed>=2014
     const serviceCode=code==="DDR"?"OWID_GDR":iso
     // Historical records under these codes describe larger predecessor states.
-    const combined=code==="RUS"&&year<=1991||code==="SRB"&&year<=2006
+    const combined=code==="RUS"&&t<=1991||code==="SRB"&&t<=2006
     figures.personnel={
-      value:ally?world.natoPersonnel[observed][code]:combined?null:world.personnel[year]?.[serviceCode],
-      note:ally&&observed===2025?(observed<year?observed+" ":"")+"est.":""
+      value:ally?world.natoPersonnel[observed][code]:combined?null:world.personnel[t]?.[serviceCode],
+      note:ally&&observed===2025?(observed<t?observed+" ":"")+"est.":""
     }
   }
   return {figures,totals}
@@ -145,13 +145,10 @@ function paintTotals(){
   }
   $("totals").hidden=$("comparison").hidden=!row
   if(!row){closeRanking();return ""}
+  paintEntrants(row)
   const compare=previousView.row?"vs "+previousView.region+" "+previousView.year:""
   $("baseline").textContent=compare
-  const notes={
-    pop:year>=2024?"proj.":"",
-    gdp:row.gdpYear||(row.gdp&&year<1960?"est.":""),
-    personnel:row.personnelYear?row.personnelYear+" est.":year===2025?"est.":year===2014?"new series":""
-  }
+  const notes=Object.fromEntries(Object.keys(metrics).map(id=>[id,observedNote(id,row,year)]))
   const summary=[compare]
   for(const [id,title] of Object.entries(metrics)){
     const metric=$(id)
@@ -238,11 +235,13 @@ function markSegment(key){
 }
 function initComparisons(){
   const panel=$("ranking")
+  $("worldLens").onclick=()=>selectBars(false)
+  $("newLens").onclick=()=>selectBars(true)
   for(const id of Object.keys(metrics)){
     const metric=$(id)
     metric.insertAdjacentHTML("beforeend",'<dd class="change"></dd><dd class="distribution">'+
       '<button class="share" aria-expanded="false" aria-controls="ranking"><span class="stack"></span><b></b></button>'+
-      '<span class="unavailable" hidden></span></dd>')
+      '<span class="unavailable" hidden></span><span class="cohort" role="img"><span class="stack"><i></i></span><b></b></span></dd>')
     const bar=metric.querySelector("button")
     bar.onpointerover=e=>{
       if(e.pointerType==="mouse"&&!rankPinned)openRanking(id)
@@ -265,4 +264,43 @@ function initComparisons(){
   document.addEventListener("focusin",e=>{
     if(!e.target.closest(".share,#ranking"))closeRanking()
   })
+}
+
+// Compare the joining countries with the whole group using the same
+// observation year for both, independently of navigation-based deltas.
+let newShares=false
+function entrantValues(set=snapshot,t=year){
+  const values=set.joined.map(c=>countryFigures(c,region,t,set).figures)
+  return Object.fromEntries(Object.keys(metrics).map(id=>{
+    const numbers=values.map(f=>f[id]?.value)
+    return [id,numbers.every(Number.isFinite)?numbers.reduce((a,b)=>a+b,0):null]
+  }))
+}
+function entrantPopulation(){
+  const v=entrantValues().pop
+  return (v<1e6?compact(v):(v/1e6).toFixed(1)+"M")+" people"+(year>=2024?" (proj.)":"")
+}
+function selectBars(newMembers){
+  newShares=newMembers
+  if(newMembers)closeRanking()
+  $("summary").classList.toggle("newmode",newShares)
+  $("worldLens").setAttribute("aria-pressed",!newShares)
+  $("newLens").setAttribute("aria-pressed",newShares)
+}
+function paintEntrants(row){
+  const n=snapshot.joined.length,possible=n>0&&n<snapshot.members.size
+  $("worldLens").disabled=$("newLens").hidden=!possible
+  selectBars(possible&&newShares)
+  if(!possible)return
+  $("newLens").querySelector("span").textContent=n+(n===1?" new member":" new members")
+  $("newLens").setAttribute("aria-label","New members’ share of "+region+" totals")
+  const parts=entrantValues()
+  for(const id of Object.keys(metrics)){
+    const el=$(id).querySelector(".cohort"),available=row[id]&&parts[id]!=null
+    const share=available?100*parts[id]/row[id]:0
+    el.querySelector("i").style.width=share+"%"
+    el.querySelector("i").hidden=!share
+    el.querySelector("b").textContent=available?percentText(share):"—"
+    el.setAttribute("aria-label","New members’ share of "+region+" "+metrics[id]+", "+el.querySelector("b").textContent)
+  }
 }
