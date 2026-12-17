@@ -12,7 +12,11 @@ Turn off **Member borders** to replace the members’ country names with a singl
 
 Hover over a country to see its figures for the selected year. Each member’s card shows its share of each group total and its rank among members with data. Equal values share a rank, calculated before rounding. Click or tap to keep the card open while changing years or groups. Select a group in the pinned card to visit its entry year. Dismiss it with the close button, Escape or another tap on the same country.
 
-The initial view is the EU in 2004. The timeline spans 1949–2026. NATO includes a North American inset for Canada and the United States. The information button explains the historical conventions, candidate definitions and sources. The map uses present-day outlines for comparison across years, with a separate treatment for Germany before 1990.
+The initial view is the EU in 2004. The timeline spans 1949–2026. NATO includes a North American inset for Canada and the United States. The information button explains the historical conventions, candidate definitions and sources.
+
+European borders follow major changes at year-end, including German reunification and the breakup of the USSR, Czechoslovakia and Yugoslavia. The map approximates smaller territories such as Trieste, Saar and West Berlin. It omits minor land exchanges and military front lines. Comparisons across a split or reunification use the finer outlines. When a historical state splits, its pinned card closes if it has no unique successor.
+
+World comparisons group the corresponding country series and exclude incomplete aggregates from the ranking. The first seven outside countries and the selected group get individual segments. National series use the source geography, which may differ from small historical territories.
 
 Population, real GDP (2015 US dollars) and land area follow the selected year’s members. NATO also shows military personnel. Year labels identify older observations, and estimates and projections have their own labels. The GDP series starts in 1950. NATO personnel definitions change in 2014.
 
@@ -54,6 +58,6 @@ Commit the rebuilt HTML with source changes. The [Pages workflow](.github/workfl
 - `src/data.js` contains entry years, exits, pending status and notes. Years represent the state after the changes shown. An exit year is the first year outside the group.
 - `src/totals.json` holds member totals and `src/world.json` holds country series and world totals. Population and personnel are in people, GDP in millions of 2015 US dollars and land area in km². After changing membership dates, run `uv run src/refresh_totals.py` before rebuilding. This optional step downloads the source series into `.cache/stats/` and checks coverage for each member. For a fresh download, move that cache aside first.
 - `src/comparisons.js` calculates changes, country figures, member ranks and world rankings. `src/compare.js` handles paired views. `src/timeline.js` draws membership histories and controls playback. `src/url.js` reads and updates the address.
-- `src/map.js` projects Natural Earth polygons and the relief grid into matching coordinates. Countries share simplified border arcs. Crimea uses the Ukrainian outline. The pre-1990 German divide follows the shared boundary between the eastern and western states.
+- `src/map.js` projects Natural Earth polygons and the relief grid into matching coordinates. Countries share simplified border arcs. Crimea uses the Ukrainian outline. `src/historical-map.js` creates historical paths at build time. `src/history.js` selects boundaries and names and drives grouping for world ranks and country cards.
 - `src/build.js` embeds the map, assets, license notices and source files into `europe-expansion.html`. Edit the source files and rebuild to change the output.
 - `src/template.html`, `src/about.html`, `src/style.css`, `src/atlas.css` and `src/app.js` define the interface and interactions.

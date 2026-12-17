@@ -15,7 +15,10 @@ function makePair(snapshot,year){
 function pairState(c,left=snapshot,t1=year,other=pair){
   // Germany counts as one member across reunification. When comparing
   // across 1990 the eastern territory reflects the year of each map.
-  const inside=(snapshot,t)=>c==="DDR"?t>=1990&&snapshot.members.has("DEU"):snapshot.members.has(c)
+  const inside=(snapshot,t)=>{
+    if(c==="DDR"||c==="WBER"||c==="SAAR")return t>=(c==="SAAR"?1957:1990)&&snapshot.members.has("DEU")
+    return snapshot.members.has(c)
+  }
   const a=inside(left,t1),b=inside(other.right,other.year)
   return a&&b?"both":a?"primary":b?"secondary":"other"
 }

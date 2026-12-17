@@ -6,6 +6,7 @@ import {feature, mesh, merge} from "topojson-client"
 import {simplify,presimplify} from "topojson-simplify"
 import clip from "polygon-clipping"
 import sharp from "sharp"
+import {historicalPaths, historicalParts, saarPaths, berlinPaths} from "./historical-map.js"
 
 const base = "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/v5.1.2/geojson/ne_"
 const cache = ".cache/"
@@ -28,8 +29,7 @@ export function position(lon,lat) {return proj([lon,lat]).map(n=>Math.round(n*10
 
 // Use the boundary shared by the western and eastern Länder to split the
 // smaller-scale country outline without leaving seams against its neighbors.
-function splitGermany(country) {
-  const states=features("admin","10m_admin_1_states_provinces").filter(f=>f.properties.adm0_a3==="DEU")
+function splitGermany(country,states) {
   const t=topology({states:{type:"FeatureCollection",features:states}})
   const east=f=>["Sachsen","Thüringen","Brandenburg","Mecklenburg-Vorpommern","Sachsen-Anhalt","Berlin"].includes(f.properties.name)
   const arcs=mesh(t,t.objects.states,(a,b)=>east(a)!==east(b)).coordinates
@@ -46,6 +46,23 @@ function splitGermany(country) {
   return [normalize(clip.difference(country.coordinates,mask)),normalize(clip.intersection(country.coordinates,mask))]
 }
 const polys = geo=>geo.type==="Polygon"?[geo.coordinates]:geo.coordinates
+
+// Free Territory of Trieste before the 1954 change in administration. Use
+// the national line from the Carso to Osp, then a generalized inland edge
+// to the Mirna estuary (1947 Italian peace treaty, articles 4 and 22).
+// Cut both zones out of the same coastline as the surrounding polygons.
+function triestePaths(t){
+  const italy=feature(t,t.objects.ITA).geometry.coordinates
+  const yugoslavia=merge(t,historicalParts.YUG.map(c=>t.objects[c])).coordinates
+  const divide=italy.flat(2).filter(([x,y])=>x>13.575&&x<13.9&&y>45.61&&y<45.82&&
+    (y>45.78||x>13.69&&y>45.65||x>13.86)).sort((a,b)=>b[1]-a[1])
+  const mask=[[[13.5,45.68],[13.59,45.76],...divide,[13.86,45.56],
+    [13.88,45.47],[13.81,45.36],[13.78,45.33],[13.52,45.31],[13.5,45.68]]]
+  const path=coordinates=>draw({type:"MultiPolygon",coordinates:coordinates.map(p=>p.map(r=>r.reverse()))})
+  const territory=clip.union(clip.intersection(italy,mask),clip.intersection(yugoslavia,mask))
+  return {FTT:path(territory),ItalyNoTrieste:path(clip.difference(italy,mask)),
+    YugoslaviaNoTrieste:path(clip.difference(yugoslavia,mask))}
+}
 // NATO's two North American members share a separate projection so the
 // European map keeps its scale and position when switching views.
 function northAmerica(countries){
@@ -87,7 +104,8 @@ function geometry(){
     const t=topology({pieces:{type:"GeometryCollection",geometries:pieces}})
     shapes[code]=merge(t,t.objects.pieces.geometries)
   }
-  ;[shapes.DEU,shapes.DDR]=splitGermany(shapes.DEU)
+  const states=features("admin","10m_admin_1_states_provinces").filter(f=>f.properties.adm0_a3==="DEU")
+  ;[shapes.DEU,shapes.DDR]=splitGermany(shapes.DEU,states)
   names.DDR="East Germany"
   Object.assign(names,{CZE:"Czechia",TUR:"Türkiye",GBR:"United Kingdom",MDA:"Moldova",MKD:"North Macedonia",BIH:"Bosnia and Herzegovina"})
   // Simplify shared arcs once, so adjacent polygons keep identical borders.
@@ -105,6 +123,11 @@ function geometry(){
     ids[code]=names[code]
   }
   paths.unified=draw(merge(t,[t.objects.DEU,t.objects.DDR]))
+  Object.assign(paths,historicalPaths(t,draw),saarPaths(t,draw,states),berlinPaths(t,draw),triestePaths(t))
+  Object.assign(ids,{
+    SUN:"Soviet Union",CSK:"Czechoslovakia",YUG:"Yugoslavia",YU91:"Yugoslavia",
+    SCG:"Serbia and Montenegro",SRK:"Serbia",SAAR:"Saar Protectorate",FTT:"Free Territory of Trieste",WBER:"West Berlin"
+  })
   const lakes=features("lakes","50m_lakes").filter(f=>geoArea(f)*40589641>380)
   const lakePath=draw({type:"FeatureCollection",features:lakes})
   const grid=draw(geoGraticule().step([10,5]).precision(1)())
@@ -135,7 +158,7 @@ export async function makeMap(){
   const defs=Object.entries(paths).map(([code,d])=>`<path id="shape-${code}" d="${d}"/>`).join("")
   const country=code=>`<use class="land" data-code="${code}" href="#shape-${code}"/>`
   return {
-    defs,inset,ids:{...ids,CAN:"Canada",USA:"United States"},
+    defs,inset,historicalParts,ids:{...ids,CAN:"Canada",USA:"United States"},
     grid:`<path d="${grid}" class="grid"/>`,
     countries:Object.keys(ids).map(country).join(""),
     lakes:`<path class="lake" d="${lakePath}"/>`,

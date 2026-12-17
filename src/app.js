@@ -15,12 +15,13 @@ const words=s=>s?s.split(" "):[]
 const joinYear=r=>Number(Object.keys(r.joins)[0])
 const stateOf=code=>comparing?pairState(code):snapshot.joined.includes(code)?"join":snapshot.members.has(code)?"member":snapshot.pending.has(code)?"candidate":"other"
 const splitMap=()=>year<1990||comparing&&(secondYear||year)<1990
-const lookup=code=>!splitMap()&&code==="DDR"?"DEU":code
-const nameOf=code=>code==="DEU"&&splitMap()?"West Germany":names[code]
+let bordersAt=geography(year)
+const lookup=code=>bordersAt.resolve(code)
+const nameOf=code=>bordersAt.name(code)
 const flag=code=>flags[code]?'<span class="flag"><img draggable="false" alt="" src="'+flags[code]+'"></span>':""
 const byName=(a,b)=>nameOf(a).localeCompare(nameOf(b),"en")
 const dots={MLT:4.3,LIE:3.2,LUX:3.3}
-const outlineId=code=>"#shape-"+(code==="DEU"&&!splitMap()?"unified":code)
+const outlineId=code=>"#shape-"+bordersAt.shapeKey(code)
 const shape=(code,kind="")=>'<use class="'+kind+'" data-code="'+code+'" href="'+outlineId(code)+'"/>'
 const point=(code,r,kind)=>'<circle class="'+kind+'" data-code="'+code+'" cx="'+labels[code][0]+'" cy="'+labels[code][1]+'" r="'+r+'"/>'
 function readYear(r,y) {
@@ -50,6 +51,16 @@ function status(code){
     return which+" since "+snapshot.pending.get(code)+(region==="Euro"&&code==="DNK"?" · Euro opt-out":"")
   }
   if(code==="DDR")return "Part of reunified Germany from 1990"
+  if(code==="WBER")return "Western Allied sectors until 1990"
+  if(code==="SUN")return "Soviet Union until December 1991"
+  if(code==="CSK")return "Split into two states in 1993"
+  if(code==="YUG"||code==="YU91")return "Breakup in 1991–92"
+  if(code==="SCG")return "Serbia and Montenegro separated in 2006"
+  if(code==="SRK")return "Includes Kosovo under UN administration"
+  if(code==="SAAR")return "Joined West Germany in 1957"
+  if(code==="FTT")return "Administration divided in 1954"
+  if(code==="MLT"&&year<1964)return "British colony until 1964"
+  if(code==="CYP"&&year<1960)return "British colony until 1960"
   if(code==="KOS"&&region==="EU"&&year>=2022)return "Potential candidate"
   if(code==="ISL"&&region==="EU"&&year>=2015)return "Former candidate · 2010–2014"
   if(code==="FIN"&&region==="EFTA"&&year>=1961&&year<1986)return "Associate member since 1961"
@@ -236,8 +247,8 @@ function paintMap(){
   const entering=showBorders&&!comparing?snapshot.joined.filter(c=>!inset.has(c)):[]
   for(const el of lands){
     const c=el.dataset.code,kind=stateOf(c)
-    if(c==="DDR")el.style.display=!splitMap()?"none":""
-    if(c==="DEU")el.setAttribute("href",outlineId(c))
+    el.style.display=lookup(c)===c?"":"none"
+    if(c==="DEU"||c==="DDR"||c==="ITA"||c==="YUG")el.setAttribute("href",outlineId(c))
     el.setAttribute("class","land "+kind)
   }
   paintMerged()
@@ -258,7 +269,7 @@ const seas={
   seaNorwegian:["Norwegian Sea",-11,14],seaBlack:["Black Sea",-13,12],
   seaMediterranean:["Mediterranean Sea",7,13],seaCaspian:["Caspian Sea",-67,11],seaBaltic:["Baltic Sea",-67,11]
 }
-const big=["ESP","FRA","DEU","ITA","POL","SWE","FIN","TUR","UKR","RUS","NOR","GBR","ROU","ISL"]
+const big=["SUN","CSK","YUG","YU91","SCG","SRK","ESP","FRA","DEU","ITA","POL","SWE","FIN","TUR","UKR","RUS","NOR","GBR","ROU","ISL"]
 const medium=["IRL","PRT","GRC","HUN","CZE","BGR","BLR","AUT","LTU","LVA","EST","CHE","SVK","DNK","GEO","NLD","BEL","SRB"]
 function drawText(){
   if(!snapshot||!sx)return
@@ -297,13 +308,16 @@ function drawText(){
     add(region,x,y,angle,size,year===joinYear(regions[region])?"region founding":"region",.085)
   }
   for(const code of [...big,...medium,...Object.keys(labels).filter(c=>!c.startsWith("sea")&&!big.includes(c)&&!medium.includes(c))]){
-    if(code==="WEST"||code==="DDR"&&!splitMap())continue
+    if(code==="WEST"||lookup(code)!==code||!landByCode.has(code))continue
     if(!showBorders&&(comparing?stateOf(code)!=="other":snapshot.members.has(code)))continue
     const [x,y]=labels[code==="DEU"&&splitMap()?"WEST":code]
     const kind=stateOf(code),primary=big.includes(code),second=medium.includes(code)
     if(k<(primary ? .77 : second ? .96 : 2.1))continue
     const size=Math.round(Math.max(11,Math.min(15,primary?10.5+k*1.65:9.2+k*1.35)))
     let title=nameOf(code)
+    if(code==="SUN"&&k<1.6)title="USSR"
+    if(code==="SCG"&&k<2.6)title=title==="FR Yugoslavia"?"FRY":"SCG"
+    if(code==="SAAR")title="Saar"
     if(code==="GBR"&&k<2.2)title="UK"
     if(code==="DEU"&&splitMap()&&k<2)title="W. Germany"
     if(code==="DDR"&&k<2.8)title="E. Germany"
@@ -448,6 +462,7 @@ area.onpointerup=e=>{
   else inspect(code,e.clientX,e.clientY-area.getBoundingClientRect().top,true)
 }
 function render(){
+  bordersAt=geography(year,comparing&&secondYear||year)
   snapshot=readYear(regions[region],year)
   pair=comparing?makePair(snapshot,year):null
   const code=lookup(focused),keep=pinned

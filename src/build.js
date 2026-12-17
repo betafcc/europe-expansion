@@ -28,6 +28,8 @@ const labels={
   SVN:[14.85,46.1],HRV:[16.5,45.62],SRB:[20.95,44.1],BIH:[17.85,44.04],MNE:[19.25,42.76],
   MKD:[21.7,41.55],MDA:[28.55,47.25],ALB:[20,40.85],KOS:[20.91,42.6],ARM:[45.05,40.3],AZE:[47.55,40.4],
   LIE:[9.55,47.14],MLT:[14.4,35.92],DDR:[12.25,52.04],WEST:[8.85,50.6],AND:[1.55,42.55],
+  SUN:[36.4,54.7],CSK:[16.65,49.3],YUG:[18.5,44],YU91:[19.3,44],
+  SCG:[20.65,43.6],SRK:[20.8,43.85],SAAR:[6.98,49.39],FTT:[13.74,45.61],WBER:[13.29,52.50],
   seaAtlantic:[-18.2,49.5],seaBlack:[34.2,43.4],seaNorth:[2.2,56.45],seaMediterranean:[6.5,37.9],
   seaNorwegian:[-1.6,66],seaCaspian:[51.05,43],seaBaltic:[19.12,57.55]
 }
@@ -41,8 +43,8 @@ const html=src("template.html")
   .replaceAll("[emblem]",emblem)
   .replace("[font]",base64("@fontsource-variable/inter/files/inter-latin-wght-normal.woff2"))
   .replace("[styles]",()=>src("style.css")+"\n"+src("atlas.css"))
-  .replace("[data]",()=>JSON.stringify({regions,through,totals,world,flags,labels,urals:position(59.3,59),names:map.ids}))
-  .replace("[code]",()=>["comparisons","timeline","compare","url","app"].map(f=>src(f+".js")).join("\n"))
+  .replace("[data]",()=>JSON.stringify({regions,through,totals,world,flags,labels,urals:position(59.3,59),names:map.ids,historicalParts:map.historicalParts}))
+  .replace("[code]",()=>["history","comparisons","timeline","compare","url","app"].map(f=>src(f+".js")).join("\n"))
   .replace("</body>",()=>"<!--\n"+licenses.replaceAll("--","–")+"\n-->\n</body>")
 writeFileSync("europe-expansion.html",html)
 console.log("Wrote self-contained europe-expansion.html ("+(Buffer.byteLength(html)/1e6).toFixed(2)+" MB)")

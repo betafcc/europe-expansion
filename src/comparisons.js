@@ -26,28 +26,57 @@ function rankAmount(id,e){
   if(e.group||e.value>=1e6&&e.value<1e9)return totalText(id,e.value).replace(" km²","")
   return amount(id,e.value)
 }
+function observationCode(id,code){
+  if(code==="KOS")return id==="gdp"?"XKX":"OWID_KOS"
+  if(id==="personnel"&&code==="DDR")return "OWID_GDR"
+  return code
+}
+function reportingStates(id,t){
+  // Correlates of War records the Soviet and Yugoslav forces in January
+  // 1991, and those of Serbia and Montenegro together in January 2006.
+  return getHistoricalStates(id==="personnel"&&(t===1991||t===2006)?t-1:t)
+}
+// COW already reports the entire state under one identifier.
+const forceCodes={SUN:"RUS",CSK:"OWID_CZS",YUG:"SRB",SCG:"SRB",SRK:"SRB"}
+function stateValue({code,parts},id,t,source){
+  if(!source)return null
+  if(id==="personnel")return source[forceCodes[code]]??null
+  // OWID's historical population series, OWID_YGS, 1949. There is no
+  // separate observation for Kosovo until the UN series starts in 1950.
+  if(id==="pop"&&t===1949&&code==="YUG")return 16040000
+  let total=0
+  for(const part of parts){
+    // The FAO land table has one footprint under Serbia, none for Kosovo.
+    if(id==="land"&&part==="KOS"&&parts.includes("SRB"))continue
+    const value=source[observationCode(id,part)]
+    if(!Number.isFinite(value))return null
+    total+=value
+  }
+  return total
+}
 // Members use the exact observation years and series behind the sidebar.
 // In particular, NATO and Correlates of War define personnel differently.
 function countryFigures(code,id=region,t=year,set=snapshot){
   const world=data.world
   const totals=set.members.has(code)?data.totals[id][t]:null
-  const iso=code==="KOS"?"OWID_KOS":code
-  const gdpCode=code==="KOS"?"XKX":code
+  // Compare can use a smaller successor's borders on both sides of a split.
+  const parts=data.historicalParts[code]
+  const read=(metric,source)=>parts?stateValue({code,parts},metric,t,source):source?.[observationCode(metric,code)]
   const gdpYear=totals?.gdpYear??Math.min(t,2025)
   const output=world.gdp[gdpYear]||world.earlyGDP[gdpYear]
   const figures={
-    pop:{value:code==="DEU"&&t===1949?null:world.pop[t][iso],note:t>=2024?"proj.":""},
-    gdp:{value:output?.[gdpCode],note:gdpYear<t?gdpYear:t<1960?"est.":""},
-    land:{value:world.land[t<1990?"split":"united"][code]}
+    pop:{value:code==="DEU"&&t===1949?null:read("pop",world.pop[t]),note:t>=2024?"proj.":""},
+    gdp:{value:read("gdp",output),note:gdpYear<t?gdpYear:t<1960?"est.":""},
+    land:{value:read("land",world.land[t<1990?"split":"united"])}
   }
   if(id==="NATO"){
     const observed=totals?.personnelYear??t
     const ally=totals&&observed>=2014
-    const serviceCode=code==="DDR"?"OWID_GDR":iso
-    // Historical records under these codes describe larger predecessor states.
-    const combined=code==="RUS"&&t<=1991||code==="SRB"&&t<=2006
+    const reporting=reportingStates("personnel",t)
+    // A whole force cannot be assigned to one successor on a split map.
+    const combined=parts?!reporting.some(s=>s.code===code):reporting.some(s=>s.parts.includes(code))
     figures.personnel={
-      value:ally?world.natoPersonnel[observed][code]:combined?null:world.personnel[t]?.[serviceCode],
+      value:ally?world.natoPersonnel[observed][code]:combined?null:read("personnel",world.personnel[t]),
       note:ally&&observed===2025?(observed<t?observed+" ":"")+"est.":""
     }
   }
@@ -99,18 +128,30 @@ function showChange(el,id,n){
 
 // The selected members occupy exactly one place. Keep the published world
 // total as the denominator, including output not broken down by country.
-function rankWorld(id,row){
-  const sourceYear=row[id+"Year"]||year
-  const key=id==="land"?(year<1990?"split":"united"):sourceYear
+function rankWorld(id,row,bloc=region,t=year,members=snapshot.members){
+  const sourceYear=row[id+"Year"]||t
+  const key=id==="land"?(t<1990?"split":"united"):sourceYear
   const source=data.world[id][key]
   if(!source||row[id]==null)return null
-  const group={code:region,name:region,value:row[id],group:true}
+  const group={code:bloc,name:bloc,value:row[id],group:true}
   const entries=[group]
+  const missing=[]
+  const used=new Set(["world",...members.keys()])
+  for(const state of reportingStates(id,t)){
+    const {code,name,parts}=state
+    if(parts.some(part=>members.has(part)))continue
+    for(const part of parts)used.add(observationCode(id,part))
+    if(id==="personnel")used.add(forceCodes[code])
+    if(members.has(code))continue
+    const value=stateValue(state,id,t,source)
+    if(value==null)missing.push(name)
+    else entries.push({code,name,value})
+  }
   for(const [code,value] of Object.entries(source)){
-    if(code==="world"||snapshot.members.has(code))continue
+    if(used.has(code))continue
     let name=data.world.names[code]
-    if(code==="DEU"&&year<1990&&(id!=="pop"||year>=1950))name="West Germany"
-    if(id==="personnel"&&code==="RUS"&&year<=1991)name="USSR"
+    if(code==="DEU"&&t<1990&&(id!=="pop"||t>=1950))name="West Germany"
+    if(code==="MKD"&&t<2019)name="Macedonia"
     entries.push({code,name,value})
   }
   const total=source.world??entries.reduce((sum,e)=>sum+e.value,0)
@@ -123,7 +164,7 @@ function rankWorld(id,row){
   const leaders=entries.filter(e=>!e.group).slice(0,7)
   const segments=[...leaders,group].sort((a,b)=>b.value-a.value)
   const rest=100-segments.reduce((sum,e)=>sum+e.share,0)
-  return {sourceYear,entries,group,total,segments,rest}
+  return {sourceYear,entries,group,total,segments,rest,missing}
 }
 function paintShare(metric,id,ranking){
   const button=metric.querySelector(".share")
@@ -190,7 +231,7 @@ function positionRanking(){
   panel.style.top=Math.max(top,Math.min(y,bottom-panel.offsetHeight))+"px"
 }
 function drawRanking(){
-  const id=rankedMetric,{entries,total,sourceYear,rest}=rankings[id]
+  const id=rankedMetric,{entries,total,sourceYear,rest,missing}=rankings[id]
   const list=$("rankRows"),panel=$("ranking")
   $("rankTitle").textContent=metrics[id]+" · "+sourceYear
   const unit=id==="land"?" km²":id==="gdp"?" in 2015 US dollars":""
@@ -198,6 +239,7 @@ function drawRanking(){
   $("rankFoot").classList.remove("active")
   const restLabel=id==="personnel"?"Other countries":"Rest of world"
   $("rankFoot").textContent=restLabel+" "+percentText(rest)+" · "+region+" includes "+snapshot.members.size+" members"
+  if(missing.length)$("rankFoot").append(document.createElement("br"),"No complete data for "+missing.join(", "))
   list.innerHTML=entries.map(e=>
     '<li data-key="'+e.code+'" class="'+(e.group?'selected':'')+'"><span>'+e.rank+'</span><strong>'+e.name+
     '</strong><span>'+rankAmount(id,e)+'</span><b>'+percentText(e.share)+'</b></li>').join("")

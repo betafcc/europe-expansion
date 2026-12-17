@@ -624,6 +624,41 @@ try{
   await visit("#group=EU&year=2004&bars=new")
   assert.deepEqual(await shares(),["7.1%","26.5%","3%"])
   assert.deepEqual(query(),{group:"EU",year:"2004",borders:"on"})
+
+  // Distinct SVG features have to disappear as well as their labels. A
+  // transparent modern outline would still steal clicks from a former state.
+  const boundaries=[
+    [1953,"FTT SAAR WBER DDR","RUS CZE SRB"],
+    [1954,"SAAR WBER DDR","FTT"],
+    [1957,"WBER DDR","FTT SAAR"],
+    [1989,"SUN YUG CSK WBER DDR","RUS UKR EST HRV CZE SVK"],
+    [1990,"SUN YUG CSK","DDR WBER"],
+    [1991,"RUS UKR EST CSK SVN HRV MKD YU91","SUN YUG BIH SCG"],
+    [1992,"CSK BIH SCG","CZE YU91 SRB MNE KOS"],
+    [1993,"CZE SVK SCG","CSK SRB"],
+    [2005,"SCG","MNE SRB KOS"],
+    [2006,"MNE SRK","SCG KOS"],
+    [2008,"MNE SRB KOS","SRK SCG"]
+  ]
+  for(const [t,shown,hidden] of boundaries){
+    const visible=await page.evaluate(t=>{
+      go(t)
+      return [...$("earth").querySelectorAll(".land")].filter(el=>el.getClientRects().length).map(el=>el.dataset.code)
+    },t)
+    for(const c of shown.split(" "))assert(visible.includes(c),t+" missing "+c)
+    for(const c of hidden.split(" "))assert(!visible.includes(c),t+" unexpected "+c)
+  }
+  await visit("?group=EU&year=1958&country=UKR")
+  assert.equal(await page.textContent("#tipTitle"),"Soviet Union")
+  assert.equal(query().country,"SUN")
+  assert.deepEqual(await page.evaluate(()=>rankings.pop.entries.slice(0,5).map(e=>e.code)),["CHN","IND","SUN","USA","EU"])
+  await visit("?group=EU&year=1992&country=CSK")
+  assert.equal(await page.textContent("#tipTitle"),"Czechoslovakia")
+  await key("ArrowRight")
+  assert(!query().country)
+  await visit("?group=EU&year=1989&vs=NATO&at=2004")
+  assert.equal(await page.locator('#earth [data-code="EST"].secondary:visible').count(),1)
+  assert.equal(await page.locator('#earth [data-code="SUN"]:visible').count(),0)
   assert.deepEqual(issues,[])
   console.log("Offline checks passed for all 468 region/year combinations in both border modes, member ranks, paired timelines, URL state and "+viewports.length+" viewport sizes.")
 }finally{
