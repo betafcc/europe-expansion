@@ -160,9 +160,9 @@ function rankWorld(id,row,bloc=region,t=year,members=snapshot.members){
     e.rank=i&&entries[i-1].value===e.value?entries[i-1].rank:i+1
     e.share=e.value/total*100
   })
-  // Largest on the right, with a place reserved for the bloc at any rank.
-  const leaders=entries.filter(e=>!e.group).slice(0,7)
-  const segments=[...leaders,group].sort((a,b)=>b.value-a.value)
+  // Keep the first eight entries and extend through the bloc. It sorts
+  // first among ties, so its position from the right matches its rank.
+  const segments=entries.slice(0,Math.max(8,group.rank))
   const rest=100-segments.reduce((sum,e)=>sum+e.share,0)
   return {sourceYear,entries,group,total,segments,rest,missing}
 }
@@ -182,7 +182,7 @@ function paintShare(metric,id,ranking){
   button.querySelector("b").textContent=(id==="personnel"?"≈":"")+share
   const track=button.querySelector(".stack")
   track.innerHTML=segments.map((entry,i)=>
-    '<i data-key="'+entry.code+'" class="'+(entry.group?'selected':'peer')+'" style="width:'+entry.share+'%;--tone:'+i+'"></i>').join("")+
+    '<i data-key="'+entry.code+'" class="'+(entry.group?'selected':'peer')+'" style="width:'+entry.share+'%;--tone:'+Math.min(i,7)+'"></i>').join("")+
     '<i class="rest" data-key="rest"></i>'
 }
 function paintTotals(){

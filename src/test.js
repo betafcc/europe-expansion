@@ -320,8 +320,10 @@ try{
           if(!r)continue
           if(r.entries.some((e,i)=>snapshot.members.has(e.code)||i&&r.entries[i-1].value<e.value||!e.name||!Number.isFinite(e.share)))
             failures.push(id+" ranking")
-          if(r.group.value!==data.totals[region][y][id]||r.segments.filter(e=>e.group).length!==1||
-             r.segments.some((e,i)=>i&&e.share>r.segments[i-1].share)||!(r.rest>0&&r.rest<100))
+          const visible=[...$(id).querySelectorAll(".stack i:not(.rest)")]
+          if(r.group.value!==data.totals[region][y][id]||r.segments[r.group.rank-1]!==r.group||
+             visible.length!==Math.max(8,r.group.rank)||visible.some((el,i)=>el.dataset.key!==r.entries[i].code)||
+             !(r.rest>0&&r.rest<100))
             failures.push(id+" stack")
         }
         return {count:Number($("members").querySelector("b").textContent),totals,failures,
@@ -651,6 +653,7 @@ try{
   await visit("?group=EU&year=1958&country=UKR")
   assert.equal(await page.textContent("#tipTitle"),"Soviet Union")
   assert.equal(query().country,"SUN")
+  assert.equal(await page.locator("#land .stack .selected").evaluate(el=>[...el.parentElement.children].indexOf(el)+1),24)
   assert.deepEqual(await page.evaluate(()=>rankings.pop.entries.slice(0,5).map(e=>e.code)),["CHN","IND","SUN","USA","EU"])
   await visit("?group=EU&year=1992&country=CSK")
   assert.equal(await page.textContent("#tipTitle"),"Czechoslovakia")

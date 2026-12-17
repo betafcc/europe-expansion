@@ -16,11 +16,11 @@ The initial view is the EU in 2004. The timeline spans 1949–2026. NATO include
 
 European borders follow major changes at year-end, including German reunification and the breakup of the USSR, Czechoslovakia and Yugoslavia. The map approximates smaller territories such as Trieste, Saar and West Berlin. It omits minor land exchanges and military front lines. Comparisons across a split or reunification use the finer outlines. When a historical state splits, its pinned card closes if it has no unique successor.
 
-World comparisons group the corresponding country series and exclude incomplete aggregates from the ranking. The first seven outside countries and the selected group get individual segments. National series use the source geography, which may differ from small historical territories.
+World comparisons group the corresponding country series and exclude incomplete aggregates from the ranking. National series use the source geography, which may differ from small historical territories.
 
 Population, real GDP (2015 US dollars) and land area follow the selected year’s members. NATO also shows military personnel. Year labels identify older observations, and estimates and projections have their own labels. The GDP series starts in 1950. NATO personnel definitions change in 2014.
 
-Signed changes compare the current totals to the last group or year you viewed. Dragging compares with the start of the drag. Each world share bar shows the selected group in blue, the seven largest other countries and the remaining share. The largest segment among the ranked entries is on the right. Hover a bar for a scrollable ranking, or select it to keep it open while stepping through years. Press Escape to close it. The selected group counts as one entry.
+Signed changes compare the current totals to the last group or year you viewed. Dragging compares with the start of the drag. World share bars run from right to left, largest first. They show the top eight entries and extend through the selected group if it ranks lower. The blue segment’s position matches the group’s rank. The pale section combines the remaining share. Hover a bar for a scrollable ranking, or select it to keep it open while stepping through years. Press Escape to close it. The selected group counts as one entry.
 
 Population, land and GDP shares use published world totals. GDP rankings start in 1960. Personnel shares use reporting countries through 2022. The information panel explains coverage and changes of source.
 
