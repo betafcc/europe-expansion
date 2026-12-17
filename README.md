@@ -1,6 +1,6 @@
 # Europe expansion
 
-Open [europe-expansion.html](europe-expansion.html) directly in a modern browser. This single file is the full deployable. It includes the SVG paths, shaded relief, fonts, flags, timeline data, CSS and JavaScript. Only the optional source links need a connection.
+[Open the interactive map](https://betafcc.github.io/europe-expansion/) or download [europe-expansion.html](https://github.com/betafcc/europe-expansion/raw/refs/heads/main/europe-expansion.html) and open it directly in a modern browser. The standalone file includes the SVG paths, shaded relief, fonts, flags, timeline data, CSS and JavaScript. Only the optional source links need a connection.
 
 ## Explore
 
@@ -32,9 +32,9 @@ Slate marks members in both selections, blue the first only and teal the second 
 
 The address updates as you explore. Bookmark it or copy it from the address bar to reopen the same view. For a local file, share the HTML and the part starting with `?` so others can append it to their own copy. Older `#group=…` links still open and migrate to the query string.
 
-- [Spain in the EU in 2014](europe-expansion.html?group=EU&year=2014&borders=on&country=ESP) uses `group`, `year` and `borders` (`on` or `off`). The optional `country` pins a country card.
-- [EU and Schengen in 2025](europe-expansion.html?group=EU&year=2025&vs=Schengen) uses `vs` for the second group. Add `at` for an independent second year, as in [the EU in 2004 and 2003](europe-expansion.html?group=EU&year=2004&vs=EU&at=2003).
-- [EU population in 2004 compared with 1995](europe-expansion.html?group=EU&year=2004&from=EU-1995&rank=pop) uses `from=group-year` for the change baseline and `rank` for a pinned world ranking (`pop`, `gdp`, `land` or `personnel`).
+- [Spain in the EU in 2014](https://betafcc.github.io/europe-expansion/?group=EU&year=2014&borders=on&country=ESP) uses `group`, `year` and `borders` (`on` or `off`). The optional `country` pins a country card.
+- [EU and Schengen in 2025](https://betafcc.github.io/europe-expansion/?group=EU&year=2025&vs=Schengen) uses `vs` for the second group. Add `at` for an independent second year, as in [the EU in 2004 and 2003](https://betafcc.github.io/europe-expansion/?group=EU&year=2004&vs=EU&at=2003).
+- [EU population in 2004 compared with 1995](https://betafcc.github.io/europe-expansion/?group=EU&year=2004&from=EU-1995&rank=pop) uses `from=group-year` for the change baseline and `rank` for a pinned world ranking (`pop`, `gdp`, `land` or `personnel`).
 - When zoomed in, `zoom`, `x` and `y` preserve the scale and map position.
 
 ## Development
@@ -48,6 +48,8 @@ bun run test
 ```
 
 The test uses Playwright with installed Google Chrome and opens a copy of the output in an otherwise empty folder with networking disabled. It checks every year in all six views, keyboard and pointer controls, and multiple viewport sizes.
+
+Commit the rebuilt HTML with source changes. The [Pages workflow](.github/workflows/pages.yml) publishes the checked-in HTML as `index.html` and the link preview as `preview.jpg` when either file or the workflow changes on `main`.
 
 - `src/data.js` contains entry years, exits, pending status and notes. Years represent the state after the changes shown. An exit year is the first year outside the group.
 - `src/totals.json` holds member totals and `src/world.json` holds country series and world totals. Population and personnel are in people, GDP in millions of 2015 US dollars and land area in km². After changing membership dates, run `uv run src/refresh_totals.py` before rebuilding. This optional step downloads the source series into `.cache/stats/` and checks coverage for each member. For a fresh download, move that cache aside first.
