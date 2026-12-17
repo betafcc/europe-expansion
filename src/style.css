@@ -180,9 +180,40 @@ h1 img{border-radius:50%;width:1.38em;height:1.38em;box-shadow:0 1px 3px #12459d
 #ruler:has(#scrub:focus-visible){outline:2px solid #4474dc;outline-offset:6px;border-radius:6px}
 #scrub::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:20px;height:24px;border:none}
 #scrub::-moz-range-thumb{width:20px;height:24px;border:none}
-#tip{position:absolute;width:max-content;z-index:3;max-width:245px;pointer-events:none;background:#fff;color:var(--ink);padding:13px 16px;box-shadow:0 8px 26px #15294b27,0 1px 4px #15294b15;border-radius:13px;line-height:1.4;font-size:13px}
-.tipTitle{display:flex;align-items:center;font-size:15px;font-weight:650}
-#tip p{margin-top:4px;color:#465974}
+#tip{position:absolute;width:max-content;min-width:222px;max-width:calc(100% - 16px);z-index:3;pointer-events:none;background:#fff;color:var(--ink);padding:14px 16px 12px;box-shadow:0 8px 26px #15294b27,0 1px 4px #15294b15;border-radius:15px;line-height:1.35;font-size:13px;font-variant-numeric:tabular-nums}
+#tip:has(.tipPercent){min-width:min(274px,calc(100% - 16px))}
+.tipTitle{display:flex;align-items:center;font-size:16px;line-height:21px;font-weight:660;padding-right:69px;max-width:284px}
+.tipDate{display:flex;align-items:center;gap:6px;position:absolute;top:14px;right:16px;font-size:12px;font-weight:640;color:var(--action)}
+.tipDate time{padding:3px 6px;background:#edf3ff;border-radius:6px;line-height:16px}
+#tipClose{display:none;position:relative;pointer-events:auto;color:#536980;border-radius:50%;width:26px;height:26px;margin:-2px -5px -2px -2px}
+#tipClose svg{width:15px;height:15px}
+#tipClose:hover{background:#edf3ff}
+.pinned #tipClose{display:flex}
+.pinned .tipTitle{padding-right:79px}
+.pinned #tipClose:after{content:"";position:absolute;inset:-3px}
+.tipStatus{display:flex;align-items:end;justify-content:space-between;gap:12px;margin:6px 0 8px}
+#tipStatus{color:#465974;font-size:12px;max-width:29ch;display:flex;align-items:baseline;gap:6px}
+#tipStatus:before{content:"";flex:none;width:8px;height:8px;border-radius:3px;background:#b7c1c6}
+#tip[data-state=member] #tipStatus:before{background:var(--member)}
+#tip[data-state=candidate] #tipStatus:before{background:var(--candidate)}
+#tip[data-state=join] #tipStatus:before{background:var(--new)}
+#tipShare{font-size:11px;font-weight:570;color:var(--action);white-space:nowrap}
+#tip table{width:100%;border-spacing:0;border-top:1px solid #dfe6f0;white-space:nowrap;letter-spacing:-.01em}
+#tip td,#tip th{padding:6px 0 0}
+#tip tr:first-child>*{padding-top:9px}
+#tip th{text-align:left;color:var(--secondary);font-weight:490}
+#tip small{font-size:10px;font-weight:480;color:#546a84}
+#tip td{text-align:right;font-weight:630;padding-left:13px}
+#tip .tipPercent{min-width:56px;font-size:12px;font-weight:570;color:var(--action)}
+@media(max-width:480px){
+  #tip{font-size:12px;padding:10px 13px 9px}
+  .tipTitle{font-size:15px}
+  .tipDate{top:10px;right:13px}
+  .tipStatus{margin:3px 0 5px}
+  #tip td{padding-left:8px}
+  #tip td,#tip th{padding-top:3px}
+  #tip tr:first-child>*{padding-top:5px}
+}
 dialog{border:none;border-radius:22px;padding:0;color:var(--ink);width:min(510px,94%);max-height:85dvh;box-shadow:0 14px 80px #06183e33}
 dialog[open]{display:flex;flex-direction:column}
 dialog::backdrop{background:#142c5140;backdrop-filter:blur(3px)}

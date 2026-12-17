@@ -102,12 +102,27 @@ def personnel(names):
     for year in (2000, 2001):
         values["ISL", year] = 0
 
-    # Table 7 already includes only the allies that belonged in each year.
+    # Table 7 lists today's allies for the whole period. Only its total
+    # accounts for the year each ally joined.
     text = PdfReader(source("nato25.pdf", NATO)).pages[70].extract_text()
     assert "Table 7: Military personnel" in text
-    row = re.search(r"^NATO Total (.+)$", text, re.M)[1].replace(",", "").split()
-    assert len(row) == 12
-    return values, {2014+i: round(float(x)*1000) for i, x in enumerate(row)}
+    codes = {name: code for code, name in names.items() if len(code) == 3}
+    codes.update({"Slovak Republic": "SVK", "Türkiye": "TUR"})
+    allies = {y: {"ISL": 0} for y in range(2014, 2026)}
+    totals = {}
+    for line in text.splitlines():
+        # A few decimals are separated by a space in the PDF text layer.
+        match = re.fullmatch(r"(.+?) ((?:[\d,]+\.\d ?){12})", re.sub(r"\. +(\d)", r".\1", line).strip())
+        if not match or match[1] == "NATO Europe and Canada":
+            continue
+        for year, amount in enumerate(match[2].replace(",", "").split(), 2014):
+            count = round(float(amount)*1000)
+            if match[1] == "NATO Total":
+                totals[year] = count
+            else:
+                allies[year][codes[match[1]]] = count
+    assert len(totals) == 12 and all(len(row) == 32 for row in allies.values())
+    return values, totals, allies
 
 
 WEST_LAND = 248620 - 4500  # Germany's first UNFCCC national communication, table 2.7
@@ -158,8 +173,14 @@ def main():
     pop = population(names)
     gdp, economies = economic_output()
     area = {code: v for (code, y), v in series("land-area-km") if y == 2023}
-    service, nato_totals = personnel(names)
+    service, nato_totals, allies = personnel(names)
     world = world_snapshot(names, pop, gdp, economies, area, service, source_data["through"])
+    # These are country observations without a comparable world series.
+    world["earlyGDP"] = {
+        year: {code: round(gdp[code, year] / 1e6) for code in sorted(economies) if (code, year) in gdp}
+        for year in range(1950, 1960)
+    }
+    world["natoPersonnel"] = allies
     totals = {}
     for region, history in source_data["regions"].items():
         members = set()
@@ -183,6 +204,10 @@ def main():
                 service_year = min(year, 2025)
                 row["personnel"] = (nato_totals[service_year] if year >= 2014 else
                                     round(sum(service[c, year] for c in members)))
+                if year >= 2014:
+                    # Individual entries and the total are independently rounded to 100 people.
+                    combined = sum(allies[service_year][c] for c in members)
+                    assert abs(combined - row["personnel"]) <= 50 * (len(members) + 1)
                 if service_year < year:
                     row["personnelYear"] = service_year
             totals[region][year] = row

@@ -26,6 +26,47 @@ function rankAmount(id,e){
   if(e.group||e.value>=1e6&&e.value<1e9)return totalText(id,e.value).replace(" km²","")
   return amount(id,e.value)
 }
+// Members use the exact observation years and series behind the sidebar.
+// In particular, NATO and Correlates of War define personnel differently.
+function countryFigures(code){
+  const world=data.world
+  const totals=snapshot.members.has(code)?data.totals[region][year]:null
+  const iso=code==="KOS"?"OWID_KOS":code
+  const gdpCode=code==="KOS"?"XKX":code
+  const gdpYear=totals?.gdpYear??Math.min(year,2025)
+  const output=world.gdp[gdpYear]||world.earlyGDP[gdpYear]
+  const figures={
+    pop:{value:code==="DEU"&&year===1949?null:world.pop[year][iso],note:year>=2024?"proj.":""},
+    gdp:{value:output?.[gdpCode],note:gdpYear<year?gdpYear:year<1960?"est.":""},
+    land:{value:world.land[year<1990?"split":"united"][code]}
+  }
+  if(region==="NATO"){
+    const observed=totals?.personnelYear??year
+    const ally=totals&&observed>=2014
+    const serviceCode=code==="DDR"?"OWID_GDR":iso
+    // Historical records under these codes describe larger predecessor states.
+    const combined=code==="RUS"&&year<=1991||code==="SRB"&&year<=2006
+    figures.personnel={
+      value:ally?world.natoPersonnel[observed][code]:combined?null:world.personnel[year]?.[serviceCode],
+      note:ally&&observed===2025?(observed<year?observed+" ":"")+"est.":""
+    }
+  }
+  return {figures,totals}
+}
+function paintCountryFigures(code){
+  const {figures,totals}=countryFigures(code)
+  $("tipYear").textContent=year
+  $("tipShare").textContent=totals?"% of "+region:""
+  $("tipRows").innerHTML=Object.entries(figures).map(([id,{value,note}])=>{
+    const available=value!=null
+    const amount=!available?"—":id==="land"?value.toLocaleString("en-US")+" km²":
+      id==="personnel"?value.toLocaleString("en-US"):rankAmount(id,{value})
+    const hint=available&&note?' <small>'+note+'</small>':""
+    const share=available&&totals?.[id]?percentText(value/totals[id]*100):"—"
+    return '<tr data-metric="'+id+'"><th scope="row">'+metrics[id]+hint+'</th><td>'+amount+'</td>'+
+      (totals?'<td class="tipPercent">'+share+'</td>':"")+'</tr>'
+  }).join("")
+}
 function showChange(el,id,n){
   const before=previousView?.row?.[id]
   const breakInSeries=id==="personnel"&&before&&(previousView.year<2014)!==(year<2014)

@@ -6,6 +6,8 @@ Select EU, Euro, Schengen, EEA, EFTA or NATO. The selected year stays the same w
 
 Turn off **Member borders** to replace the members’ country names with a single group label and hide internal boundaries. New members stay gold and lie flat on the map. The switch keeps its setting as you change the year or group.
 
+Hover over a country to see its figures for the selected year. For members, a blue column shows the country’s share of each group total. Click or tap to keep the card open while changing years or groups. Dismiss it with the close button, Escape or another tap on the same country.
+
 The initial view is the EU in 2004. The timeline spans 1949–2026. NATO includes a North American inset for Canada and the United States. The information button explains the historical conventions, candidate definitions and sources. The map uses present-day outlines for comparison across years, with a separate treatment for Germany before 1990.
 
 Population, real GDP (2015 US dollars) and land area follow the selected year’s members. NATO also shows military personnel. Year labels identify older observations, and estimates and projections have their own labels. The GDP series starts in 1950. NATO personnel definitions change in 2014.

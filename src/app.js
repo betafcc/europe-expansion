@@ -6,6 +6,7 @@ const mobile=matchMedia("(max-width:760px),(max-aspect-ratio: 1/1)")
 const reduced=matchMedia("(prefers-reduced-motion: reduce)")
 let region="EU",year=2004,playing=0,snapshot,focused=null,pinned=false,showBorders=true
 const lands=[...document.querySelectorAll(".land")]
+const landByCode=new Map(lands.map(el=>[el.dataset.code,el]))
 const inset=new Map([...$("northAmerica").querySelectorAll(".land")].map(el=>[el.dataset.code,el]))
 const btns=[...$("picker").children]
 const area=$("map"), tip=$("tip"), ruler=$("ruler"), scrub=$("scrub")
@@ -107,7 +108,7 @@ function paintStory(){
   const summary=r.name+", "+year+". "+members.size+" members. "+(waiting?pending.size+" "+waiting+". ":"")+
     (joined.length?"Joined this year, "+joined.map(nameOf).join(", ")+". ":"")+note
   $("announcement").textContent=summary+" "+totalsText
-  $("mapText").textContent=summary
+  area.setAttribute("aria-label",summary)
 }
 function roster(key){
   const entries=[...snapshot[key]].sort((a,b)=>a[1]-b[1]||byName(a[0],b[0]))
@@ -165,6 +166,7 @@ function move(){
   drawText()
   paintPoints()
   if(rankedMetric)positionRanking()
+  if(pinned)showCountry(focused,true)
 }
 function changeZoom(factor,x=w*.55,y=cy){
   const prev=zoom
@@ -314,12 +316,43 @@ function clearTip(){
   inset.get(focused)?.classList.remove("focused")
   tip.hidden=true;focused=null;pinned=false;$("outline").innerHTML=""
 }
+$("tipClose").onclick=clearTip
+function positionTip(x,y){
+  const width=tip.offsetWidth,height=tip.offsetHeight,gap=14
+  const top=$("mast").offsetTop+$("mast").offsetHeight+6
+  const bottom=$("timeline").offsetTop-8
+  const edge=mobile.matches?8:$("story").getBoundingClientRect().right+8
+  let right=w-width-8
+  // Leave room for the highlighted country, with a cap for large or
+  // disconnected territories whose full bounds extend beyond the viewport.
+  const box=landByCode.get(focused).getBoundingClientRect()
+  const east=Math.max(x,Math.min(x+74,box.right))
+  const west=Math.min(x,Math.max(x-74,box.left))
+  let left=east+gap,above=y-height*.68
+  if(left>right)left=west-gap-width
+  // When neither side fits, place the card above or below the country.
+  if(left<edge||left>right){
+    const summaryBottom=mobile.matches?$("summary").offsetTop+$("summary").offsetHeight+6:top
+    const high=y-height-gap,low=y+gap
+    if(inset.has(focused))above=Math.max(summaryBottom,low)
+    else above=high>=summaryBottom||low+height>bottom?high:low
+    const tools=$("tools")
+    if(above+height>tools.offsetTop&&tools.offsetLeft-width-6>=edge)right=tools.offsetLeft-width-6
+    left=Math.max(edge,x-width/2)
+  }
+  tip.style.left=Math.max(8,Math.min(right,left))+"px"
+  tip.style.top=Math.max(top,Math.min(bottom-height,above))+"px"
+}
 function inspect(c,x,y,fix=false){
   if(!c||!names[c]||(!labels[c]&&!flags[c]))return clearTip()
   if(c!==focused||pinned!==fix){
     clearTip()
     focused=c
-    tip.innerHTML='<div class="tipTitle">'+flag(c)+nameOf(c)+'</div><p>'+status(c)+'</p>'
+    $("tipTitle").innerHTML=flag(c)+nameOf(c)
+    $("tipStatus").textContent=status(c)
+    tip.dataset.state=stateOf(c)
+    tip.classList.toggle("pinned",fix)
+    paintCountryFigures(c)
     if(showBorders||!snapshot.members.has(c)||fix){
       const rise=showBorders&&stateOf(c)==="join"?-7:0
       if(inset.has(c))inset.get(c).classList.add("focused")
@@ -328,27 +361,33 @@ function inspect(c,x,y,fix=false){
   }
   pinned=fix
   tip.hidden=false
-  const left=x+tip.offsetWidth+22>w?x-tip.offsetWidth-13:x+13
-  const ax=Math.max(8,Math.min(w-tip.offsetWidth-8,left))
-  const top=$("mast").offsetTop+$("mast").offsetHeight+6
-  const ay=y-tip.offsetHeight-13
-  tip.style.left=ax+"px"
-  tip.style.top=Math.min($("timeline").offsetTop-tip.offsetHeight-8,ay<top?y+18:ay)+"px"
+  positionTip(x,y)
 }
-function showInsetCountry(code,fix=false){
-  const box=$("northAmerica").getBoundingClientRect()
-  inspect(code,box.right,box.bottom-area.getBoundingClientRect().top,fix)
+function countryPosition(code){
+  if(inset.has(code)){
+    const box=$("northAmerica").getBoundingClientRect()
+    return [box.right,box.bottom-area.getBoundingClientRect().top]
+  }
+  if(!labels[code]){
+    const box=landByCode.get(code).getBoundingClientRect()
+    return [box.x+box.width/2,box.y+box.height/2-area.getBoundingClientRect().top]
+  }
+  const [x,y]=labels[code==="DEU"&&year<1990?"WEST":code]
+  const rise=showBorders&&stateOf(code)==="join"?7:0
+  return [cx+panX+sx*zoom*x,cy+panY+sy*zoom*(y-rise)]
+}
+function showCountry(code,fix=false){
+  inspect(code,...countryPosition(code),fix)
 }
 function locate(code){
   stop()
-  if(inset.has(code))return showInsetCountry(code,true)
-  const [x,y]=labels[code]
-  const px=cx+panX+sx*zoom*x,py=cy+panY+sy*zoom*y
+  if(inset.has(code))return showCountry(code,true)
+  const [px,py]=countryPosition(code)
   const minx=mobile.matches?10:$("story").getBoundingClientRect().right
   if(px<minx||px>w-40||py<110||py>$("timeline").offsetTop-24){
-    panX=(w+minx)/2-cx-sx*zoom*x;panY=-sy*zoom*y;move()
+    panX+=(w+minx)/2-px;panY+=cy-py;move()
   }
-  inspect(code,cx+panX+sx*zoom*x,cy+panY+sy*zoom*y,true)
+  showCountry(code,true)
 }
 $("northAmerica").onclick=$("list").onclick=e=>{
   const c=e.target.closest("[data-code]")?.dataset.code
@@ -356,11 +395,7 @@ $("northAmerica").onclick=$("list").onclick=e=>{
 }
 $("northAmerica").onpointerover=$("list").onpointerover=e=>{
   const c=e.target.closest("[data-code]")?.dataset.code
-  if(!pinned&&c&&e.pointerType==="mouse"){
-    if(inset.has(c))return showInsetCountry(c)
-    const [x,y]=labels[c]
-    inspect(c,cx+panX+sx*zoom*x,cy+panY+sy*zoom*y)
-  }
+  if(!pinned&&c&&e.pointerType==="mouse")showCountry(c)
 }
 $("northAmerica").onpointerleave=$("list").onpointerleave=()=>{if(!pinned)clearTip()}
 let drag
@@ -393,10 +428,12 @@ area.onpointerup=e=>{
   else inspect(code,e.clientX,e.clientY-area.getBoundingClientRect().top,true)
 }
 function render(){
+  const code=lookup(focused),keep=pinned
   clearTip()
   snapshot=readYear(regions[region],year)
   btns.forEach(b=>b.setAttribute("aria-pressed",b.dataset.region===region))
   paintStory();paintRuler();paintMap()
+  if(code&&(!inset.has(code)||region==="NATO"))showCountry(code,keep)
 }
 function go(value,manual=true){
   if(manual)stop()
@@ -413,7 +450,7 @@ function stop(){
 function play(){
   if(playing)return stop()
   if(year===through)go(start)
-  else clearTip()
+  else if(!pinned)clearTip()
   $("play").classList.add("playing")
   $("play").setAttribute("aria-label","Pause timeline")
   $("play").title="Pause timeline (Space)"

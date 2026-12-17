@@ -90,13 +90,38 @@ try{
   assert.equal(await page.locator(".rosterItem").count(),4)
   await click('.rosterItem[data-code="TUR"]')
   assert.match(await page.textContent("#tip"),/Candidate since 1999/)
+  assert.equal(await page.locator("#tipRows tr").count(),3)
+  assert.equal(await page.locator("#tipRows .tipPercent").count(),0)
   await key("Escape")
   await click("#members")
   assert.equal(await page.locator(".rosterItem").count(),25)
   await key("Escape")
   await click("#list [data-code=POL]")
-  assert.match(await page.textContent("#tip"),/PolandJoined this year/)
+  const tipValues=()=>page.locator("#tipRows td:first-of-type").allTextContents()
+  assert.equal(await page.textContent("#tipTitle"),"Poland")
+  assert.equal(await page.textContent("#tipStatus"),"Joined this year")
+  assert.equal(await page.textContent("#tipYear"),"2004")
+  assert.deepEqual(await tipValues(),["38.17M","$318B","306,270 km²"])
+  assert.equal(await page.textContent("#tipShare"),"% of EU")
+  assert.deepEqual(await page.locator("#tipRows .tipPercent").allTextContents(),["8.3%","2.2%","8%"])
+  await key("ArrowLeft")
+  assert.equal(await page.textContent("#tipStatus"),"Candidate since 1997")
+  assert.equal(await page.textContent("#tipYear"),"2003")
+  assert.equal(await page.locator("#tipRows .tipPercent").count(),0)
+  await scrub(2004)
+  assert.equal(await page.textContent("#tipStatus"),"Joined this year")
+  await choose("NATO")
+  assert.equal(await page.textContent("#tipShare"),"% of NATO")
+  assert.equal((await tipValues())[3],"152,000")
+  await key("End")
+  assert.equal((await tipValues())[3],"252,900")
+  assert.equal(await page.textContent('#tipRows [data-metric="personnel"] small'),"2025 est.")
+  await click("#tipClose")
+  assert(await page.locator("#tip").isHidden())
+  await choose("EU")
+  await scrub(2004)
   await key("Escape")
+  assert(await page.locator("#tip").isHidden())
   const hover=async code=>{
     const [x,y]=await page.evaluate(code=>{
       const [x,y]=labels[code]
@@ -106,6 +131,14 @@ try{
     await page.mouse.move(x,y)
     assert.equal(await page.evaluate(()=>focused),code)
   }
+  // SVG titles trigger a second browser tooltip over the country card.
+  await scrub(2014)
+  await hover("ESP")
+  assert.equal(await page.textContent("#tipTitle"),"Spain")
+  assert(await page.locator("#tip").isVisible())
+  assert.equal(await page.locator("#map title,#map[title],#map [title]").count(),0)
+  assert(await page.getByRole("img",{name:/^European Union, 2014\. 28 members/}).isVisible())
+  await scrub(2004)
   for(const code of ["FRA","POL","ROU","TUR","MLT","CYP","DEU"])await hover(code)
   const borders=page.getByRole("switch",{name:"Member borders and country labels"})
   const groupName=()=>page.locator("#words .region").allTextContents()
@@ -122,6 +155,10 @@ try{
   assert.equal(await page.locator("#outline use").count(),0)
   await hover("ROU")
   assert.equal(await page.locator("#outline use").count(),1)
+  await key("ArrowRight")
+  assert.equal(await page.textContent("#tipYear"),"2005")
+  assert.equal(await page.textContent("#tipTitle"),"Romania")
+  await key("ArrowLeft")
   await click("#zoomIn")
   assert.deepEqual(await groupName(),["EU"])
   await click("#fit")
@@ -166,11 +203,18 @@ try{
   assert.equal(await page.locator("#northAmerica .join").count(),2)
   assert.equal(await page.locator("#list button").count(),12)
   await click("#list [data-code=CAN]")
-  assert.match(await page.textContent("#tip"),/CanadaFounding member · 1949/)
+  assert.equal(await page.textContent("#tipTitle"),"Canada")
+  assert.equal(await page.textContent("#tipStatus"),"Founding member · 1949")
+  assert.deepEqual(await tipValues(),["13.45M","—","8,788,700 km²","47,000"])
+  await key("ArrowRight")
+  assert.equal(await page.textContent('#tipRows [data-metric="gdp"] small'),"est.")
+  assert.match((await tipValues())[1],/^\$[0-9.]+B$/)
+  await key("ArrowLeft")
   await key("Escape")
   await click("#members")
   await click('.rosterItem[data-code="USA"]')
-  assert.match(await page.textContent("#tip"),/United StatesFounding member · 1949/)
+  assert.equal(await page.textContent("#tipTitle"),"United States")
+  assert.equal(await page.textContent("#tipStatus"),"Founding member · 1949")
   await key("Escape")
   const northAmerica=await page.locator("#northAmerica").boundingBox()
   await page.mouse.move(northAmerica.x+northAmerica.width*.62,northAmerica.y+northAmerica.height*.76)
@@ -230,7 +274,17 @@ try{
         const codes=sel=>[...document.querySelectorAll(sel)].map(e=>e.dataset.code).sort().join(" ")
         const totals=$("totals").hidden?[]:[...$("totals").children].filter(e=>!e.hidden).map(e=>e.querySelector("dd").textContent)
         const failures=[]
+        const members=[...snapshot.members.keys()].map(c=>countryFigures(c).figures)
         if(totals.length)for(const id of Object.keys(metrics)){
+          const target=data.totals[region][y][id]
+          if(target!=null){
+            const sum=members.reduce((n,figures)=>n+figures[id].value,0)
+            // GDP and land are rounded to whole millions and square kilometres.
+            // NATO reports to the nearest hundred, including the total.
+            const rounding=id==="gdp"||id==="land" ? .5 : id==="personnel"&&y>=2014 ? 50 : 0
+            if(!Number.isFinite(sum)||Math.abs(sum-target)>(members.length+1)*rounding)
+              failures.push(id+" country totals")
+          }
           const r=rankings[id]
           const expected=id==="pop"||id==="land"||id==="gdp"&&y>=1960||id==="personnel"&&region==="NATO"&&y<=2022
           if(!!r!==expected)failures.push(id+" coverage")
@@ -343,6 +397,13 @@ try{
           if(xx<0||xx>w||yy<mast.bottom||yy>dock.top)errors.push([id,c,"outside",xx,yy])
         }
         if(!mobile.matches&&rect($("list")).right>cx-325*sx)errors.push([id,y,"map/list overlap"])
+        for(const code of [id==="NATO"?"USA":"ISL","POL","TUR","BIH"]){
+          showCountry(code,true)
+          const card=rect(tip)
+          if(card.left<0||card.right>w||card.top<mast.bottom||card.bottom>dock.top||tip.scrollWidth>tip.clientWidth+1)
+            errors.push([id,y,code,"country card overflow"])
+          clearTip()
+        }
       }
       region="EFTA";go(2026);fit()
       openRanking("pop",true)
@@ -355,6 +416,17 @@ try{
     })
     if(problems.length)issues.push({width,height,problems})
   }
+  const phone=await browser.newPage({offline:true,isMobile:true,hasTouch:true,viewport:{width:390,height:844}})
+  phone.on("pageerror",error=>issues.push(error.message))
+  await phone.goto(pathToFileURL(file).href)
+  const [x,y]=await phone.evaluate(()=>countryPosition("POL"))
+  await phone.touchscreen.tap(x,y)
+  assert.equal(await phone.textContent("#tipTitle"),"Poland")
+  await phone.tap("#next")
+  assert.equal(await phone.textContent("#tipYear"),"2005")
+  await phone.tap("#tipClose")
+  assert(await phone.locator("#tip").isHidden())
+  await phone.close()
   assert.deepEqual(issues,[])
   console.log("Offline checks passed for all 468 region/year combinations in both border modes, interactions and "+viewports.length+" viewport sizes.")
 }finally{
