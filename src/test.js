@@ -5,11 +5,11 @@ import {join} from "node:path"
 import {pathToFileURL} from "node:url"
 import assert from "node:assert/strict"
 
-const html=readFileSync("index.html","utf8")
+const html=readFileSync("europe-expansion.html","utf8")
 assert(!/(?:src|href)=(?:"|')https?:\/\//.test(html.replace(/<a [^>]+>/g,"")))
 const folder=mkdtempSync(join(tmpdir(),"europe-offline-"))
-const file=join(folder,"index.html")
-copyFileSync("index.html",file)
+const file=join(folder,"europe-expansion.html")
+copyFileSync("europe-expansion.html",file)
 const browser=await chromium.launch({channel:process.env.CHROME_CHANNEL||"chrome"})
 try{
   const page=await browser.newPage({offline:true,viewport:{width:1440,height:900},reducedMotion:"reduce"})

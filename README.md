@@ -1,6 +1,6 @@
 # Europe expansion
 
-Open [index.html](index.html) directly in a modern browser. This single file is the full deployable. It includes the SVG paths, shaded relief, fonts, flags, timeline data, CSS and JavaScript. Only the optional source links need a connection.
+Open [europe-expansion.html](europe-expansion.html) directly in a modern browser. This single file is the full deployable. It includes the SVG paths, shaded relief, fonts, flags, timeline data, CSS and JavaScript. Only the optional source links need a connection.
 
 Select EU, Euro, Schengen, EEA, EFTA or NATO. The selected year stays the same when switching views. Use the left and right arrows to move by year, Home and End to jump to the endpoints, or play the timeline. Select a member or candidate count to see entry years. Hover or tap countries for details. Zoom with the buttons or mouse wheel, then drag to pan.
 
@@ -32,5 +32,5 @@ The test uses Playwright with installed Google Chrome and opens a copy of the ou
 - `src/totals.json` holds member totals and `src/world.json` holds country series and world totals. Population and personnel are in people, GDP in millions of 2015 US dollars and land area in km². After changing membership dates, run `uv run src/refresh_totals.py` before rebuilding. This optional step downloads the source series into `.cache/stats/` and checks coverage for each member. For a fresh download, move that cache aside first.
 - `src/comparisons.js` calculates changes, world shares and ranks from the embedded data.
 - `src/map.js` projects Natural Earth polygons and the relief grid into matching coordinates. Countries share simplified border arcs. Crimea uses the Ukrainian outline. The pre-1990 German divide follows the shared boundary between the eastern and western states.
-- `src/build.js` embeds the map, assets, license notices and source files into `index.html`. Edit the source files and rebuild to change the output.
+- `src/build.js` embeds the map, assets, license notices and source files into `europe-expansion.html`. Edit the source files and rebuild to change the output.
 - `src/template.html`, `src/about.html`, `src/style.css` and `src/app.js` define the interface and interactions.
