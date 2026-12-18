@@ -36,6 +36,7 @@ const labels={
 for(const key in labels)labels[key]=position(...labels[key])
 const licenses=["@fontsource-variable/inter","lucide-static","flag-icons"].map(pkg=>pkg+"\n"+read("node_modules/"+pkg+"/LICENSE")).join("\n")
 const html=src("template.html")
+  .replace("[github]",src("github.svg").trim())
   .replace("[about]",src("about.html").replaceAll("<a ","<a target=\"_blank\" rel=\"noopener noreferrer\" "))
   .replace(/\[icon:([a-z0-9-]+)\]/g,(_,name)=>read("node_modules/lucide-static/icons/"+name+".svg")
     .replace(/<!--[\s\S]*?-->/g,"").replace("<svg","<svg aria-hidden=\"true\"").replace(/\s+/g," ").trim())

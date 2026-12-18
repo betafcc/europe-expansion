@@ -64,8 +64,13 @@ h1 img{border-radius:50%;width:1.38em;height:1.38em;box-shadow:0 1px 3px #12459d
 #borders i:after{content:"";height:14px;width:14px;border-radius:50%;background:white;box-shadow:0 1px 3px #142c5140;transition:transform .16s}
 #borders[aria-checked=true] i{background:var(--action)}
 #borders[aria-checked=true] i:after{transform:translateX(100%)}
-#info{height:48px;width:48px;border-radius:50%}
+#resources{--size:48px;position:relative;display:flex;flex:none;border-radius:40px}
+#resources:after{content:"";position:absolute;left:50%;top:25%;height:50%;width:1px;background:#d6e0ec;pointer-events:none}
+#resources>*{width:var(--size);height:var(--size);display:grid;place-items:center}
+#info{border-radius:40px 0 0 40px}
 #info svg{stroke-width:1.9;width:22px;height:22px}
+#github{color:inherit;border-radius:0 40px 40px 0;transition:background .16s}
+#github svg{width:20px;height:20px}
 #story{position:absolute;left:calc(var(--edge) + 4px);top:clamp(94px,calc(17% - 49px),300px);width:clamp(328px,24.5vw,392px);pointer-events:none}
 #story button{pointer-events:auto}
 #mainStats{position:relative}
@@ -232,7 +237,7 @@ a{color:#1b50c6;text-underline-offset:2px}
 .rosterItem{display:flex;align-items:center;min-height:42px;width:100%;padding:6px 12px;border-radius:8px;font-weight:550}
 .rosterItem small{margin-left:auto;font-size:13px;color:var(--secondary);font-variant-numeric:tabular-nums}
 @media (hover:hover) {
-  .picker [aria-pressed=false]:hover,#tools button:not(:disabled):hover,#info:hover,#borders:hover,.controls button:not(:disabled,.play):hover,.rosterItem:hover,.close:hover{background:#e8eff9}
+  .picker [aria-pressed=false]:hover,#tools button:not(:disabled):hover,#resources>*:hover,#borders:hover,.controls button:not(:disabled,.play):hover,.rosterItem:hover,.close:hover{background:#e8eff9}
   .play:hover{background:#113ec5}
   .stat:not(:disabled):hover,#list button:hover,#jump:hover{color:var(--action)}
 }
@@ -246,7 +251,7 @@ a{color:#1b50c6;text-underline-offset:2px}
   #borders{height:44px;font-size:13px;gap:8px;padding:0 11px 0 14px}
   #borders>span>span{display:none}
   #borders>span:first-letter{text-transform:uppercase}
-  #info{width:44px;height:44px}
+  #resources{--size:44px}
   #story{width:292px;left:var(--edge)}
   #totals div{column-gap:6px}
   #totals dt{font-size:13px}
@@ -339,8 +344,9 @@ a{color:#1b50c6;text-underline-offset:2px}
   #borders{height:37px;font-size:12px;gap:6px;padding:0 9px 0 11px}
   #borders i{width:30px;height:18px}
   #borders i:after{width:12px;height:12px}
-  #info{width:37px;height:37px}
+  #resources{--size:37px}
   #info svg{width:19px}
+  #github svg{width:18px;height:18px}
   .picker{grid-area:2/1/3/-1;width:100%;padding:4px}
   .picker button{flex:1 0 auto;font-size:clamp(12px,3.3vw,15px);padding:0 7px}
   #story{display:contents}
@@ -415,11 +421,6 @@ a{color:#1b50c6;text-underline-offset:2px}
   #list.many{column-gap:3px}
   #totals:has(#personnel:not([hidden])) dd:first-of-type{font-size:clamp(12px,3.55vw,14px)}
   .tick.end span{display:none}
-}
-@media(max-width:385px){
-  #borders{padding:0 7px;gap:4px}
-  #mast{column-gap:5px;left:12px;right:12px}
-  h1{font-size:5vw;gap:6px}
 }
 @media(max-width:360px){
   #totals div{padding:0 4px}

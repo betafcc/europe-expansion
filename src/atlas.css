@@ -82,7 +82,7 @@
  #compare{width:42px;padding:0}
  h1{font-size:22px;gap:7px}
  #mast{gap:6px}
- #info{width:40px;height:40px}
+ #resources{--size:40px}
  #borders{padding:0 8px}
 }
 @media(min-width:761px) and (aspect-ratio>1/1) and (max-width:860px){
@@ -288,6 +288,12 @@
  #pairTitle>strong{font-size:32px}
  .comparing #tools{gap:4px}
  .comparing #tools button{width:32px;height:32px}
+}
+@media(max-width:450px){
+ #mast{column-gap:7px;left:12px;right:12px}
+ #borders{padding:0 7px;gap:4px}
+ h1{font-size:max(16px,4.65vw);gap:6px;white-space:normal}
+ h1 img{flex:none}
 }
 @media(max-width:375px){
  #compare{left:4px}
